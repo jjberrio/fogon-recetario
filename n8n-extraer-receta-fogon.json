@@ -1,0 +1,763 @@
+{
+  "name": "Extraer receta y adaptar a TM5 para Fogón (Gemini + Apify)",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "### 1. Entrada y enrutamiento\nRecibe POST desde Fogón en la misma URL:\n- `ping: true` → responde OK (`v3.0`).\n- `modo: \"adaptar_tm5\"` → adapta una receta ya guardada a Thermomix TM5.\n- Normal (`url` y/o `texto_opcional`) → extrae receta completa **+ versión TM5**.\n\n**Seguridad:** activa `Header Auth` en el Webhook cuando quieras restringirlo.",
+        "height": 250,
+        "width": 540,
+        "color": 4
+      },
+      "id": "sticky-stage-1",
+      "name": "Nota: Entrada",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Captura inteligente (Apify Instagram + Web/YouTube)\n- Si la URL es de **Instagram**, llama a **Apify (`apify/instagram-scraper`)** para sacar caption, comentarios del autor, foto real (`displayUrl`) y `@usuario`.\n- Si es **Web o YouTube**, descarga HTML + JSON-LD (`Recipe`).\n**Recuerda seleccionar tu credencial `Bearer Auth` de Apify en el nodo `Extraer Instagram (Apify)`.**",
+        "height": 250,
+        "width": 720,
+        "color": 5
+      },
+      "id": "sticky-stage-2",
+      "name": "Nota: Captura",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -180,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Extracción + Adaptación TM5 con Gemini\nUsa `models/gemini-3.5-flash-lite` + *Structured Output Parser* con *Auto-Fix* para devolver el esquema métrico de Fogón (`g`, `ml`, `ud`), *mise en place*, 7 tiendas y `thermomix_tm5` (2,2 L, máx. 120 °C + Varoma, giro inverso).\n**Selecciona tu credencial `Google Gemini (PaLM) Api` en ambos nodos de modelo.**",
+        "height": 250,
+        "width": 580,
+        "color": 6
+      },
+      "id": "sticky-stage-3",
+      "name": "Nota: Gemini TM5",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        -260
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "extraer-receta-fogon",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "id": "node-webhook-trigger",
+      "name": "Recibir URL de receta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -720,
+        120
+      ],
+      "webhookId": "extraer-receta-fogon"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-ping",
+              "leftValue": "={{ $('Recibir URL de receta').item.json.body?.ping === true }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-ping",
+      "name": "Es ping de prueba?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -480,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"ok\": true, \"service\": \"fogon-n8n-extractor\", \"version\": \"3.0\", \"thermomix\": \"TM5\", \"instagram\": \"apify\" } }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-ping",
+      "name": "Responder Ping OK",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -220,
+        -20
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-input",
+              "leftValue": "={{ (() => { const b = $('Recibir URL de receta').item.json.body || {}; if (b.modo === 'adaptar_tm5' && b.receta && b.receta.titulo) return true; const url = String(b.url || '').trim(); const txt = String(b.texto_opcional || '').trim(); return /^https?:\\/\\//i.test(url) || txt.length >= 20; })() }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-valid",
+      "name": "Entrada válida?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -240,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"error\": \"validation_error\", \"message\": \"Envía una URL válida (http/https), pega el texto de la receta o envía una receta para adaptar a TM5.\" } }}",
+        "options": {
+          "responseCode": 400,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-400",
+      "name": "Responder 400 Validación",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        0,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-has-url",
+              "leftValue": "={{ (() => { const b = $('Recibir URL de receta').item.json.body || {}; if (b.modo === 'adaptar_tm5') return false; return /^https?:\\/\\//i.test(String(b.url || '').trim()); })() }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-url",
+      "name": "Tiene URL para descargar?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -20,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-is-instagram",
+              "leftValue": "={{ /instagram\\.com|instagr\\.am/i.test(String($('Recibir URL de receta').item.json.body?.url || '')) }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-instagram",
+      "name": "Es Instagram?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        180,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/apify~instagram-scraper/run-sync-get-dataset-items",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {\n  \"directUrls\": [ $('Recibir URL de receta').item.json.body.url ],\n  \"resultsType\": \"posts\",\n  \"resultsLimit\": 1\n} }}",
+        "options": {
+          "timeout": 45000
+        }
+      },
+      "id": "node-apify-instagram",
+      "name": "Extraer Instagram (Apify)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        -20
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Recibir URL de receta').item.json.body.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "es-ES,es;q=0.9,en;q=0.8"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": true,
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 12000
+        }
+      },
+      "id": "node-http-fetch",
+      "name": "Descargar HTML y metadatos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        380,
+        160
+      ],
+      "alwaysOutputData": true,
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-context",
+              "name": "contexto",
+              "value": "={{ (() => {\n  const body = $('Recibir URL de receta').item.json.body || {};\n  if (body.modo === 'adaptar_tm5' && body.receta) {\n    return {\n      modo: 'adaptar_tm5',\n      url: body.receta.url_origen || '',\n      plataforma: 'tm5_adapt',\n      ogImage: body.receta.imagen_url || '',\n      recetaExistente: JSON.stringify(body.receta),\n      hasEnoughContent: true\n    };\n  }\n\n  const url = String(body.url || '').trim();\n  const textoManual = String(body.texto_opcional || '').trim();\n  const isIg = /instagram\\.com|instagr\\.am/i.test(url);\n\n  // 1) Rama Apify Instagram\n  if (isIg) {\n    const ig = Array.isArray($json) ? ($json[0] || {}) : ($json || {});\n    const caption = String(ig.caption || '').trim();\n    const owner = ig.ownerUsername ? '@' + ig.ownerUsername : (ig.ownerFullName || '');\n    const image = ig.displayUrl || (Array.isArray(ig.images) ? ig.images[0] : '') || '';\n    const firstComment = String(ig.firstComment || '').trim();\n    const ownerComments = Array.isArray(ig.latestComments)\n      ? ig.latestComments\n          .filter(c => c && c.text && (!ig.ownerUsername || c.ownerUsername === ig.ownerUsername))\n          .map(c => c.text)\n          .join('\\n')\n      : '';\n    const altText = String(ig.alt || '').trim();\n    const igCombined = [caption, firstComment, ownerComments, altText].filter(Boolean).join('\\n\\n').slice(0, 9000);\n    const apifyErr = ig.error?.message || ig.errorMessage || ig.error || '';\n\n    return {\n      modo: 'extraer',\n      url,\n      plataforma: 'instagram',\n      ogTitle: '',\n      ogDesc: '',\n      ogImage: image,\n      authorMeta: owner,\n      recipeJsonLd: '',\n      cleanText: igCombined,\n      textoManual,\n      apifyErr: String(apifyErr || ''),\n      hasEnoughContent: Boolean(textoManual.length >= 20 || igCombined.length >= 25)\n    };\n  }\n\n  // 2) Rama Web / YouTube\n  const rawHtml = typeof $json.data === 'string' ? $json.data : '';\n  const pickMeta = (attr, val) => {\n    const re = new RegExp(`<meta[^>]+${attr}=[\"']${val}[\"'][^>]+content=[\"']([^\"']+)[\"']`, 'i');\n    const m = rawHtml.match(re);\n    if (m) return m[1];\n    const re2 = new RegExp(`<meta[^>]+content=[\"']([^\"']+)[\"'][^>]+${attr}=[\"']${val}[\"']`, 'i');\n    const m2 = rawHtml.match(re2);\n    return m2 ? m2[1] : '';\n  };\n\n  const ogTitle = pickMeta('property', 'og:title') || pickMeta('name', 'twitter:title');\n  const ogDesc = pickMeta('property', 'og:description') || pickMeta('name', 'description');\n  const ogImage = pickMeta('property', 'og:image') || pickMeta('name', 'twitter:image');\n  const authorMeta = pickMeta('name', 'author') || pickMeta('property', 'article:author');\n\n  const ldMatches = [...rawHtml.matchAll(/<script[^>]+type=[\"']application\\/ld\\+json[\"'][^>]*>([\\s\\S]*?)<\\/script>/gi)];\n  let recipeJsonLd = '';\n  for (const m of ldMatches) {\n    if (/\"Recipe\"/i.test(m[1])) {\n      recipeJsonLd = m[1].trim().slice(0, 7000);\n      break;\n    }\n  }\n\n  const cleanText = rawHtml\n    .replace(/<script[\\s\\S]*?<\\/script>/gi, ' ')\n    .replace(/<style[\\s\\S]*?<\\/style>/gi, ' ')\n    .replace(/<noscript[\\s\\S]*?<\\/noscript>/gi, ' ')\n    .replace(/<[^>]+>/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim()\n    .slice(0, 9000);\n\n  const hasEnoughContent = Boolean(textoManual.length >= 20 || recipeJsonLd || (ogDesc && ogDesc.length > 60) || cleanText.length > 350);\n\n  return {\n    modo: 'extraer',\n    url,\n    plataforma: body.plataforma || (/youtu/i.test(url) ? 'youtube' : 'web'),\n    ogTitle,\n    ogDesc,\n    ogImage,\n    authorMeta,\n    recipeJsonLd,\n    cleanText,\n    textoManual,\n    apifyErr: '',\n    hasEnoughContent\n  };\n})() }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-prepare-context",
+      "name": "Preparar contexto para IA",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        620,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "cond-enough",
+              "leftValue": "={{ $('Preparar contexto para IA').item.json.contexto.hasEnoughContent }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "node-if-enough-content",
+      "name": "Hay contenido suficiente?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        820,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ (() => {\n  const c = $('Preparar contexto para IA').item.json.contexto || {};\n  const extra = c.apifyErr ? ` (Detalle Apify: ${c.apifyErr})` : '';\n  return {\n    error: 'source_blocked',\n    message: `No se pudo extraer texto suficiente de ese enlace${extra}. Comprueba que el post sea público (y la credencial de Apify esté seleccionada) o pega la descripción en el campo opcional.`\n  };\n})() }}",
+        "options": {
+          "responseCode": 422,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-422",
+      "name": "Responder 422 Sin Contenido",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1060,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ (() => {\n  const c = $('Preparar contexto para IA').item.json.contexto;\n  if (c.modo === 'adaptar_tm5') {\n    return `Tienes esta receta ya guardada en Fogón. Mantén intactos todos sus datos (título, ingredientes, pasos tradicionales, etc.) y completa el campo thermomix_tm5 con una adaptación experta y realista para Thermomix TM5:\\n\\n${c.recetaExistente}`;\n  }\n  return [\n    'Extrae la receta en español y sistema métrico decimal (g, ml, ud) e incluye SIEMPRE su adaptación en `thermomix_tm5` para Thermomix TM5.',\n    `URL origen: ${c.url || 'Sin URL'}`,\n    `Plataforma: ${c.plataforma}`,\n    c.ogTitle ? `Título detectado: ${c.ogTitle}` : '',\n    c.authorMeta ? `Autor detectado: ${c.authorMeta}` : '',\n    c.ogImage ? `Imagen detectada (usa esta URL en imagen_url): ${c.ogImage}` : '',\n    c.ogDesc ? `Descripción meta: ${c.ogDesc}` : '',\n    c.textoManual ? `\\n--- TEXTO PEGADO POR EL USUARIO (PRIORITARIO) ---\\n${c.textoManual}` : '',\n    c.recipeJsonLd ? `\\n--- JSON-LD RECIPE ---\\n${c.recipeJsonLd}` : '',\n    c.cleanText ? `\\n--- CONTENIDO EXTRAÍDO ---\\n${c.cleanText}` : ''\n  ].filter(Boolean).join('\\n');\n})() }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "Eres un editor gastronómico español y especialista oficial en Thermomix TM5.\n\nREGLAS ESTRICTAS DE RECETA:\n1. Idioma: español natural de España.\n2. Sistema métrico OBLIGATORIO: convierte SIEMPRE tazas, cucharadas, onzas o medidas vagas a 'g', 'ml' o 'ud'. Nunca uses otra unidad.\n3. Tienda por ingrediente: asigna exactamente una de: 'Frutería/Verdulería', 'Carnicería', 'Pescadería', 'Súper general', 'Panadería', 'Especias/Despensa', 'Especializada/Online'.\n4. Mise en place: incluye preparaciones previas relevantes.\n5. Dificultad: 'Fácil', 'Media' o 'Difícil'. Estado: 'por_probar'.\n\nREGLAS ESTRICTAS PARA `thermomix_tm5` (Thermomix TM5):\n- Capacidad real del vaso: 2,2 L (indica `capacidad_max_raciones` realista para no desbordar).\n- Temperaturas válidas TM5: 37 °C a 120 °C (en saltos de 5 °C) y 'Varoma'. NUNCA inventes 160 °C (eso es solo TM6) ni modos exclusivos de TM6.\n- Velocidades válidas TM5: 'Vel. cuchara', 'Vel. 0,5' a 'Vel. 10', 'Espiga' (amasar), 'Turbo'.\n- Usa `giro_inverso: true` SIEMPRE que haya carne troceada, legumbres, guisos o pasta para no triturar.\n- Si usas 'Mariposa', la velocidad NUNCA puede pasar de 'Vel. 4'.\n- Usa `accesorio` claro: 'Con cubilete', 'Sin cubilete', 'Cestillo', 'Mariposa', 'Varoma', o 'Horno / sartén (apoyo)' si un paso requiere hornear/dorar fuera del vaso.\n- Para cada paso TM5 indica `tiempo` legible (ej. '5 seg', '8 min', '25 min'), `tiempo_min` (número redondeado en minutos para el temporizador; 0 si son segundos), `temperatura` (ej. '120 °C', 'Varoma' o '' si es en frío), `velocidad`, `giro_inverso` (boolean) y `accesorio`.\n- Responde ÚNICAMENTE con el JSON crudo sin bloques markdown ```json."
+            }
+          ]
+        }
+      },
+      "id": "node-llm-chain",
+      "name": "Extraer receta estructurada",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.4,
+      "position": [
+        1060,
+        80
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0.2
+        }
+      },
+      "id": "node-gemini-main",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\"type\":\"object\",\"properties\":{\"titulo\":{\"type\":\"string\"},\"url_origen\":{\"type\":\"string\"},\"autor\":{\"type\":\"string\"},\"imagen_url\":{\"type\":\"string\"},\"raciones_base\":{\"type\":\"integer\",\"minimum\":1},\"tiempo_total_min\":{\"type\":\"integer\",\"minimum\":1},\"dificultad\":{\"type\":\"string\",\"enum\":[\"Fácil\",\"Media\",\"Difícil\"]},\"etiquetas\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"estado\":{\"type\":\"string\",\"enum\":[\"por_probar\",\"este_mes\",\"hecha\"]},\"raciones_planificadas\":{\"type\":\"integer\",\"minimum\":1},\"fecha_planificada\":{\"type\":\"string\"},\"mise_en_place\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}},\"ingredientes\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"nombre\":{\"type\":\"string\"},\"cantidad\":{\"type\":\"number\",\"minimum\":0},\"unidad\":{\"type\":\"string\",\"enum\":[\"g\",\"ml\",\"ud\"]},\"nota\":{\"type\":\"string\"},\"tienda_categoria\":{\"type\":\"string\",\"enum\":[\"Frutería/Verdulería\",\"Carnicería\",\"Pescadería\",\"Súper general\",\"Panadería\",\"Especias/Despensa\",\"Especializada/Online\"]}},\"required\":[\"nombre\",\"cantidad\",\"unidad\",\"nota\",\"tienda_categoria\"]}},\"pasos\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"orden\":{\"type\":\"integer\",\"minimum\":1},\"instruccion\":{\"type\":\"string\"},\"tiempo_min\":{\"type\":\"integer\",\"minimum\":0}},\"required\":[\"orden\",\"instruccion\",\"tiempo_min\"]}},\"thermomix_tm5\":{\"type\":\"object\",\"properties\":{\"compatible\":{\"type\":\"boolean\"},\"notas\":{\"type\":\"string\"},\"capacidad_max_raciones\":{\"type\":\"integer\",\"minimum\":1},\"pasos\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"orden\":{\"type\":\"integer\",\"minimum\":1},\"instruccion\":{\"type\":\"string\"},\"tiempo\":{\"type\":\"string\"},\"tiempo_min\":{\"type\":\"integer\",\"minimum\":0},\"temperatura\":{\"type\":\"string\"},\"velocidad\":{\"type\":\"string\"},\"giro_inverso\":{\"type\":\"boolean\"},\"accesorio\":{\"type\":\"string\"}},\"required\":[\"orden\",\"instruccion\",\"tiempo\",\"tiempo_min\",\"temperatura\",\"velocidad\",\"giro_inverso\",\"accesorio\"]}}},\"required\":[\"compatible\",\"notas\",\"capacidad_max_raciones\",\"pasos\"]}},\"required\":[\"titulo\",\"url_origen\",\"autor\",\"imagen_url\",\"raciones_base\",\"tiempo_total_min\",\"dificultad\",\"etiquetas\",\"estado\",\"raciones_planificadas\",\"mise_en_place\",\"ingredientes\",\"pasos\",\"thermomix_tm5\"]}",
+        "autoFix": true,
+        "customizeRetryPrompt": true,
+        "prompt": "Instructions:\n--------------\n{instructions}\n--------------\nCompletion:\n--------------\n{completion}\n--------------\n\nError:\n--------------\n{error}\n--------------\n\nCorrige el JSON para que cumpla exactamente el esquema incluyendo `thermomix_tm5`. Devuelve SOLO JSON crudo sin bloques markdown."
+      },
+      "id": "node-output-parser",
+      "name": "Validar Esquema Fogón",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.2,
+      "position": [
+        1220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.5-flash-lite",
+        "options": {
+          "temperature": 0
+        }
+      },
+      "id": "node-gemini-fixer",
+      "name": "Gemini Auto-Fix JSON",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        1220,
+        480
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ (() => {\n  const out = $('Extraer receta estructurada').item.json.output || {};\n  const ctx = $('Preparar contexto para IA').item.json.contexto || {};\n  return {\n    ...out,\n    url_origen: out.url_origen || ctx.url || '',\n    autor: out.autor || ctx.authorMeta || '',\n    imagen_url: out.imagen_url || ctx.ogImage || '',\n    estado: ctx.modo === 'adaptar_tm5' ? (out.estado || 'por_probar') : 'por_probar',\n    raciones_planificadas: out.raciones_planificadas || out.raciones_base || 2,\n    fecha_planificada: out.fecha_planificada || ''\n  };\n})() }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-200",
+      "name": "Responder Receta 200",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1420,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ (() => {\n  const msg = String($json.error?.message || $json.message || 'Error interno procesando la receta con Gemini.');\n  const code = /429|quota|rate/i.test(msg) ? 'rate_limit_exceeded' : 'upstream_error';\n  return { error: code, message: msg };\n})() }}",
+        "options": {
+          "responseCode": "={{ (() => { const msg = String($json.error?.message || $json.message || ''); if (/429|quota|rate/i.test(msg)) return 429; return 502; })() }}",
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Access-Control-Allow-Origin",
+                "value": "*"
+              }
+            ]
+          }
+        }
+      },
+      "id": "node-respond-5xx",
+      "name": "Responder Error IA 5xx",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        1420,
+        240
+      ]
+    }
+  ],
+  "connections": {
+    "Recibir URL de receta": {
+      "main": [
+        [
+          {
+            "node": "Es ping de prueba?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Es ping de prueba?": {
+      "main": [
+        [
+          {
+            "node": "Responder Ping OK",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Entrada válida?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada válida?": {
+      "main": [
+        [
+          {
+            "node": "Tiene URL para descargar?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 400 Validación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tiene URL para descargar?": {
+      "main": [
+        [
+          {
+            "node": "Es Instagram?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar contexto para IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Es Instagram?": {
+      "main": [
+        [
+          {
+            "node": "Extraer Instagram (Apify)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Descargar HTML y metadatos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer Instagram (Apify)": {
+      "main": [
+        [
+          {
+            "node": "Preparar contexto para IA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar contexto para IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Descargar HTML y metadatos": {
+      "main": [
+        [
+          {
+            "node": "Preparar contexto para IA",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Preparar contexto para IA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar contexto para IA": {
+      "main": [
+        [
+          {
+            "node": "Hay contenido suficiente?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hay contenido suficiente?": {
+      "main": [
+        [
+          {
+            "node": "Extraer receta estructurada",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder 422 Sin Contenido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extraer receta estructurada": {
+      "main": [
+        [
+          {
+            "node": "Responder Receta 200",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder Error IA 5xx",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Extraer receta estructurada",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar Esquema Fogón": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Extraer receta estructurada",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Auto-Fix JSON": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Validar Esquema Fogón",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false,
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": [
+    {
+      "name": "fogon"
+    },
+    {
+      "name": "recetas"
+    },
+    {
+      "name": "thermomix-tm5"
+    },
+    {
+      "name": "apify"
+    }
+  ]
+}

@@ -63,6 +63,11 @@ db.exec(`
     updated_at TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+
   CREATE INDEX IF NOT EXISTS idx_recipes_created ON recipes(created_at DESC);
 `);
 
@@ -76,7 +81,20 @@ const stmtUpsert = db.prepare(`
     updated_at = excluded.updated_at
 `);
 const stmtDelete = db.prepare('DELETE FROM recipes WHERE id = ?');
+const stmtDeleteAll = db.prepare('DELETE FROM recipes');
 const stmtCount = db.prepare('SELECT COUNT(*) AS total FROM recipes');
+const stmtGetMeta = db.prepare('SELECT value FROM meta WHERE key = ?');
+const stmtSetMeta = db.prepare(`
+  INSERT INTO meta (key, value) VALUES (?, ?)
+  ON CONFLICT(key) DO UPDATE SET value = excluded.value
+`);
+
+function isSeeded() {
+  return stmtGetMeta.get('seeded')?.value === '1';
+}
+function markSeeded() {
+  stmtSetMeta.run('seeded', '1');
+}
 
 /* =====================================================================
    3. SECURITY & IMAGE CACHING (SOLVES INSTAGRAM CORP / EXPIRING URLS)
@@ -310,19 +328,23 @@ const server = http.createServer(async (req, res) => {
     if (method === 'GET' && pathname === '/api/recipes') {
       const rows = stmtList.all();
       const recipes = rows.map(r => JSON.parse(r.data));
-      sendJson(res, 200, { recipes });
+      if (recipes.length > 0 && !isSeeded()) markSeeded();
+      sendJson(res, 200, { recipes, seeded: isSeeded() });
       return;
     }
 
-    // Seed initial sample recipes ONLY when DB is completely empty
+    // Seed initial sample recipes ONLY once (unless force=true from Settings)
     if (method === 'POST' && pathname === '/api/recipes/seed') {
+      const body = await readJsonBody(req);
+      const force = Boolean(body.force);
+      if (force && !checkPin(req, res)) return;
       const row = stmtCount.get();
-      if (Number(row?.total || 0) > 0) {
+      if (!force && (isSeeded() || Number(row?.total || 0) > 0)) {
+        markSeeded();
         const existing = stmtList.all().map(r => JSON.parse(r.data));
         sendJson(res, 200, { seeded: false, recipes: existing });
         return;
       }
-      const body = await readJsonBody(req);
       const list = Array.isArray(body.recipes) ? body.recipes : [];
       const now = new Date().toISOString();
       const saved = [];
@@ -335,7 +357,29 @@ const server = http.createServer(async (req, res) => {
         stmtUpsert.run(item.id, JSON.stringify(item), item.created_at, item.updated_at);
         saved.push(item);
       }
-      sendJson(res, 201, { seeded: true, recipes: saved });
+      markSeeded();
+      const all = stmtList.all().map(r => JSON.parse(r.data));
+      sendJson(res, 201, { seeded: true, recipes: all.length ? all : saved });
+      return;
+    }
+
+    // Bulk delete shared recipes (optional ?ids=id1,id2 or all)
+    if (method === 'DELETE' && pathname === '/api/recipes') {
+      if (!checkPin(req, res)) return;
+      const rawIds = urlObj.searchParams.get('ids');
+      let deleted = 0;
+      if (rawIds) {
+        const ids = rawIds.split(',').map(s => s.trim()).filter(Boolean);
+        for (const id of ids) {
+          const info = stmtDelete.run(id);
+          deleted += Number(info?.changes || 0);
+        }
+      } else {
+        const info = stmtDeleteAll.run();
+        deleted = Number(info?.changes || 0);
+      }
+      markSeeded();
+      sendJson(res, 200, { ok: true, deleted });
       return;
     }
 
@@ -358,6 +402,7 @@ const server = http.createServer(async (req, res) => {
         recipe.imagen_url = await cacheRemoteImage(recipe.imagen_url);
       }
       stmtUpsert.run(recipe.id, JSON.stringify(recipe), recipe.created_at, recipe.updated_at);
+      markSeeded();
       sendJson(res, 201, { recipe });
       return;
     }
@@ -383,12 +428,14 @@ const server = http.createServer(async (req, res) => {
           recipe.imagen_url = await cacheRemoteImage(recipe.imagen_url);
         }
         stmtUpsert.run(recipe.id, JSON.stringify(recipe), recipe.created_at, recipe.updated_at);
+        markSeeded();
         sendJson(res, 200, { recipe });
         return;
       }
       if (method === 'DELETE') {
         if (!checkPin(req, res)) return;
         stmtDelete.run(id);
+        markSeeded();
         sendJson(res, 200, { ok: true, id });
         return;
       }

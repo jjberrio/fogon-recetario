@@ -1,0 +1,486 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import net from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { DatabaseSync } from 'node:sqlite';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+/* =====================================================================
+   1. ENV LOADER (ZERO DEPENDENCIES)
+===================================================================== */
+function loadDotEnv(filePath) {
+  if (!fs.existsSync(filePath)) return;
+  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith('#')) continue;
+    const eq = line.indexOf('=');
+    if (eq === -1) continue;
+    const key = line.slice(0, eq).trim();
+    let val = line.slice(eq + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    if (!(key in process.env)) process.env[key] = val;
+  }
+}
+
+loadDotEnv(path.join(__dirname, '.env'));
+
+const HOST = process.env.HOST || '127.0.0.1';
+const PORT = Number(process.env.PORT || 4100);
+const DATA_DIR = path.resolve(__dirname, process.env.DATA_DIR || 'data');
+const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
+const DB_PATH = path.join(DATA_DIR, 'fogon.db');
+const INDEX_PATH = path.join(__dirname, 'index.html');
+const N8N_WEBHOOK_URL = (process.env.N8N_WEBHOOK_URL || 'http://127.0.0.1:5678/webhook/extraer-receta-fogon').trim();
+const N8N_AUTH_HEADER_NAME = (process.env.N8N_AUTH_HEADER_NAME || '').trim();
+const N8N_AUTH_HEADER_VALUE = (process.env.N8N_AUTH_HEADER_VALUE || '').trim();
+const EDIT_PIN = (process.env.FOGON_EDIT_PIN || '').trim();
+const MAX_JSON_BYTES = 10 * 1024 * 1024; // 10 MB (supports mobile photo uploads)
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8 MB
+
+fs.mkdirSync(UPLOADS_DIR, { recursive: true });
+
+/* =====================================================================
+   2. SQLITE DATABASE (BUILT-IN node:sqlite, WAL MODE)
+===================================================================== */
+const db = new DatabaseSync(DB_PATH);
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
+  PRAGMA busy_timeout = 5000;
+
+  CREATE TABLE IF NOT EXISTS recipes (
+    id TEXT PRIMARY KEY,
+    data TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_recipes_created ON recipes(created_at DESC);
+`);
+
+const stmtList = db.prepare('SELECT data FROM recipes ORDER BY created_at DESC');
+const stmtGet = db.prepare('SELECT data FROM recipes WHERE id = ?');
+const stmtUpsert = db.prepare(`
+  INSERT INTO recipes (id, data, created_at, updated_at)
+  VALUES (?, ?, ?, ?)
+  ON CONFLICT(id) DO UPDATE SET
+    data = excluded.data,
+    updated_at = excluded.updated_at
+`);
+const stmtDelete = db.prepare('DELETE FROM recipes WHERE id = ?');
+const stmtCount = db.prepare('SELECT COUNT(*) AS total FROM recipes');
+
+/* =====================================================================
+   3. SECURITY & IMAGE CACHING (SOLVES INSTAGRAM CORP / EXPIRING URLS)
+===================================================================== */
+function isPrivateOrReservedIp(ip) {
+  if (!ip) return true;
+  const clean = ip.replace(/^::ffff:/i, '');
+  if (net.isIPv4(clean)) {
+    const parts = clean.split('.').map(Number);
+    const [a, b] = parts;
+    if (a === 10 || a === 127 || a === 0) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT / Tailscale
+    return false;
+  }
+  if (net.isIPv6(clean)) {
+    const low = clean.toLowerCase();
+    return low === '::1' || low.startsWith('fc') || low.startsWith('fd') || low.startsWith('fe80');
+  }
+  return true;
+}
+
+async function isSafePublicUrl(urlStr) {
+  try {
+    const parsed = new URL(urlStr);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    const host = parsed.hostname.toLowerCase();
+    if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.ts.net')) return false;
+    if (net.isIP(host)) return !isPrivateOrReservedIp(host);
+    const resolved = await dns.lookup(host, { all: true });
+    if (!resolved.length) return false;
+    return resolved.every(entry => !isPrivateOrReservedIp(entry.address));
+  } catch {
+    return false;
+  }
+}
+
+const MIME_TO_EXT = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/avif': 'avif',
+  'image/gif': 'gif'
+};
+
+const EXT_TO_MIME = {
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.png': 'image/png',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.gif': 'image/gif'
+};
+
+async function cacheRemoteImage(imageUrl) {
+  const url = String(imageUrl || '').trim();
+  if (!url || url.startsWith('/uploads/')) return url;
+  if (!/^https?:\/\//i.test(url)) return '';
+
+  // Avoid caching already-broken data URIs or non-public hosts
+  const safe = await isSafePublicUrl(url);
+  if (!safe) return url;
+
+  const hash = crypto.createHash('sha256').update(url).digest('hex').slice(0, 16);
+  for (const ext of ['jpg', 'webp', 'png', 'avif', 'gif']) {
+    const existing = path.join(UPLOADS_DIR, `${hash}.${ext}`);
+    if (fs.existsSync(existing)) return `/uploads/${hash}.${ext}`;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    const res = await fetch(url, {
+      signal: controller.signal,
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+        'Accept': 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8'
+      }
+    });
+    clearTimeout(timer);
+    if (!res.ok) return url;
+
+    const ct = (res.headers.get('content-type') || '').split(';')[0].trim().toLowerCase();
+    const ext = MIME_TO_EXT[ct];
+    if (!ext) return url;
+
+    const arr = new Uint8Array(await res.arrayBuffer());
+    if (!arr.byteLength || arr.byteLength > MAX_IMAGE_BYTES) return url;
+
+    const filename = `${hash}.${ext}`;
+    fs.writeFileSync(path.join(UPLOADS_DIR, filename), arr);
+    return `/uploads/${filename}`;
+  } catch {
+    return url;
+  }
+}
+
+function saveBase64Image(dataUrl) {
+  const m = String(dataUrl || '').match(/^data:(image\/(?:jpeg|jpg|png|webp|avif|gif));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m) throw new Error('Formato de imagen no soportado (usa JPG, PNG o WebP).');
+  const ext = MIME_TO_EXT[m[1].toLowerCase()];
+  const buf = Buffer.from(m[2], 'base64');
+  if (!buf.byteLength || buf.byteLength > MAX_IMAGE_BYTES) {
+    throw new Error('La imagen supera el tamaño máximo permitido (8 MB).');
+  }
+  const hash = crypto.createHash('sha256').update(buf).digest('hex').slice(0, 16);
+  const filename = `photo-${hash}.${ext}`;
+  fs.writeFileSync(path.join(UPLOADS_DIR, filename), buf);
+  return `/uploads/${filename}`;
+}
+
+/* =====================================================================
+   4. HTTP HELPERS
+===================================================================== */
+function sendJson(res, statusCode, payload) {
+  const body = JSON.stringify(payload);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': Buffer.byteLength(body),
+    'Cache-Control': 'no-store'
+  });
+  res.end(body);
+}
+
+function readJsonBody(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+    req.on('data', chunk => {
+      total += chunk.length;
+      if (total > MAX_JSON_BYTES) {
+        reject(Object.assign(new Error('Cuerpo demasiado grande.'), { statusCode: 413 }));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf8').trim();
+      if (!text) return resolve({});
+      try {
+        resolve(JSON.parse(text));
+      } catch {
+        reject(Object.assign(new Error('JSON inválido.'), { statusCode: 400 }));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function checkPin(req, res) {
+  if (!EDIT_PIN) return true;
+  const provided = String(req.headers['x-fogon-pin'] || '').trim();
+  if (provided === EDIT_PIN) return true;
+  sendJson(res, 401, { error: 'pin_required', message: 'Introduce el código familiar para guardar o editar recetas.' });
+  return false;
+}
+
+function buildN8nHeaders() {
+  const headers = { 'Content-Type': 'application/json' };
+  if (N8N_AUTH_HEADER_NAME && N8N_AUTH_HEADER_VALUE) {
+    headers[N8N_AUTH_HEADER_NAME] = N8N_AUTH_HEADER_VALUE;
+  }
+  return headers;
+}
+
+/* =====================================================================
+   5. ROUTER
+===================================================================== */
+const server = http.createServer(async (req, res) => {
+  try {
+    const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+    const pathname = urlObj.pathname;
+    const method = (req.method || 'GET').toUpperCase();
+
+    // Serve main SPA
+    if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
+      const html = fs.readFileSync(INDEX_PATH);
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Length': html.byteLength,
+        'Cache-Control': 'no-cache'
+      });
+      res.end(html);
+      return;
+    }
+
+    // Serve cached / uploaded recipe photos
+    if (method === 'GET' && pathname.startsWith('/uploads/')) {
+      const base = path.basename(pathname);
+      if (base !== pathname.slice('/uploads/'.length) || base.includes('..')) {
+        sendJson(res, 400, { error: 'invalid_path' });
+        return;
+      }
+      const fullPath = path.join(UPLOADS_DIR, base);
+      if (!fs.existsSync(fullPath)) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+      const ext = path.extname(base).toLowerCase();
+      const mime = EXT_TO_MIME[ext] || 'application/octet-stream';
+      const stat = fs.statSync(fullPath);
+      res.writeHead(200, {
+        'Content-Type': mime,
+        'Content-Length': stat.size,
+        'Cache-Control': 'public, max-age=31536000, immutable'
+      });
+      fs.createReadStream(fullPath).pipe(res);
+      return;
+    }
+
+    // Health & capabilities endpoint
+    if (method === 'GET' && pathname === '/api/health') {
+      const row = stmtCount.get();
+      sendJson(res, 200, {
+        ok: true,
+        mode: 'vps-shared',
+        recipesCount: Number(row?.total || 0),
+        pinRequired: Boolean(EDIT_PIN),
+        n8nConfigured: Boolean(N8N_WEBHOOK_URL)
+      });
+      return;
+    }
+
+    // List shared recipes
+    if (method === 'GET' && pathname === '/api/recipes') {
+      const rows = stmtList.all();
+      const recipes = rows.map(r => JSON.parse(r.data));
+      sendJson(res, 200, { recipes });
+      return;
+    }
+
+    // Seed initial sample recipes ONLY when DB is completely empty
+    if (method === 'POST' && pathname === '/api/recipes/seed') {
+      const row = stmtCount.get();
+      if (Number(row?.total || 0) > 0) {
+        const existing = stmtList.all().map(r => JSON.parse(r.data));
+        sendJson(res, 200, { seeded: false, recipes: existing });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const list = Array.isArray(body.recipes) ? body.recipes : [];
+      const now = new Date().toISOString();
+      const saved = [];
+      for (let i = 0; i < list.length; i++) {
+        const item = { ...list[i] };
+        if (!item.id || !item.titulo) continue;
+        item.imagen_url = await cacheRemoteImage(item.imagen_url);
+        item.created_at = item.created_at || new Date(Date.now() - i * 1000).toISOString();
+        item.updated_at = now;
+        stmtUpsert.run(item.id, JSON.stringify(item), item.created_at, item.updated_at);
+        saved.push(item);
+      }
+      sendJson(res, 201, { seeded: true, recipes: saved });
+      return;
+    }
+
+    // Create shared recipe (auto-caches external Instagram/web cover image!)
+    if (method === 'POST' && pathname === '/api/recipes') {
+      if (!checkPin(req, res)) return;
+      const body = await readJsonBody(req);
+      if (!body || !body.titulo) {
+        sendJson(res, 400, { error: 'validation_error', message: 'Falta el título de la receta.' });
+        return;
+      }
+      const now = new Date().toISOString();
+      const recipe = {
+        ...body,
+        id: String(body.id || `rec-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`),
+        created_at: body.created_at || now,
+        updated_at: now
+      };
+      if (recipe.imagen_url) {
+        recipe.imagen_url = await cacheRemoteImage(recipe.imagen_url);
+      }
+      stmtUpsert.run(recipe.id, JSON.stringify(recipe), recipe.created_at, recipe.updated_at);
+      sendJson(res, 201, { recipe });
+      return;
+    }
+
+    // Update or delete a shared recipe
+    const recipeMatch = pathname.match(/^\/api\/recipes\/([^/]+)$/);
+    if (recipeMatch) {
+      const id = decodeURIComponent(recipeMatch[1]);
+      if (method === 'PUT') {
+        if (!checkPin(req, res)) return;
+        const body = await readJsonBody(req);
+        const existingRow = stmtGet.get(id);
+        const existing = existingRow ? JSON.parse(existingRow.data) : null;
+        const now = new Date().toISOString();
+        const recipe = {
+          ...(existing || {}),
+          ...body,
+          id,
+          created_at: existing?.created_at || body.created_at || now,
+          updated_at: now
+        };
+        if (recipe.imagen_url) {
+          recipe.imagen_url = await cacheRemoteImage(recipe.imagen_url);
+        }
+        stmtUpsert.run(recipe.id, JSON.stringify(recipe), recipe.created_at, recipe.updated_at);
+        sendJson(res, 200, { recipe });
+        return;
+      }
+      if (method === 'DELETE') {
+        if (!checkPin(req, res)) return;
+        stmtDelete.run(id);
+        sendJson(res, 200, { ok: true, id });
+        return;
+      }
+    }
+
+    // Upload a photo directly from mobile camera / gallery
+    if (method === 'POST' && pathname === '/api/upload-image') {
+      if (!checkPin(req, res)) return;
+      const body = await readJsonBody(req);
+      const localUrl = saveBase64Image(body.dataUrl);
+      sendJson(res, 201, { url: localUrl });
+      return;
+    }
+
+    // Server-side proxy to n8n webhook (no CORS issues + pre-caches Instagram cover image!)
+    if (method === 'POST' && pathname === '/api/extract') {
+      if (!checkPin(req, res)) return;
+      if (!N8N_WEBHOOK_URL) {
+        sendJson(res, 503, { error: 'n8n_unconfigured', message: 'Falta N8N_WEBHOOK_URL en el servidor.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 75000);
+      try {
+        const upstream = await fetch(N8N_WEBHOOK_URL, {
+          method: 'POST',
+          headers: buildN8nHeaders(),
+          body: JSON.stringify(body),
+          signal: controller.signal
+        });
+        clearTimeout(timer);
+        const text = await upstream.text();
+        let data = {};
+        try {
+          data = JSON.parse(text);
+        } catch {
+          data = { message: text.slice(0, 300) || `HTTP ${upstream.status}` };
+        }
+        if (!upstream.ok) {
+          sendJson(res, upstream.status, data);
+          return;
+        }
+        // Cache extracted Instagram/web cover photo right away so it loads cleanly in preview
+        const candidate = Array.isArray(data) ? data[0] : (data.receta || data.recipe || data.data || data);
+        if (candidate && candidate.imagen_url) {
+          candidate.imagen_url = await cacheRemoteImage(candidate.imagen_url);
+        }
+        sendJson(res, 200, candidate);
+      } catch (err) {
+        clearTimeout(timer);
+        sendJson(res, 502, { error: 'upstream_error', message: `No se pudo contactar con n8n: ${err.message}` });
+      }
+      return;
+    }
+
+    // Ping n8n through server
+    if (method === 'POST' && pathname === '/api/ping-n8n') {
+      if (!N8N_WEBHOOK_URL) {
+        sendJson(res, 503, { ok: false, message: 'N8N_WEBHOOK_URL no configurada en el servidor.' });
+        return;
+      }
+      try {
+        const upstream = await fetch(N8N_WEBHOOK_URL, {
+          method: 'POST',
+          headers: buildN8nHeaders(),
+          body: JSON.stringify({ ping: true, app: 'fogon-vps' })
+        });
+        const data = await upstream.json().catch(() => ({}));
+        sendJson(res, upstream.ok ? 200 : upstream.status, { ok: upstream.ok, ...data });
+      } catch (err) {
+        sendJson(res, 502, { ok: false, message: err.message });
+      }
+      return;
+    }
+
+    sendJson(res, 404, { error: 'not_found' });
+  } catch (err) {
+    const code = err.statusCode || 500;
+    sendJson(res, code, { error: 'server_error', message: err.message || 'Error interno' });
+  }
+});
+
+server.listen(PORT, HOST, () => {
+  console.log(`Fogón VPS escuchando en http://${HOST}:${PORT} (DB: ${DB_PATH})`);
+});
+
+function shutdown() {
+  server.close(() => {
+    try { db.close(); } catch {}
+    process.exit(0);
+  });
+}
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

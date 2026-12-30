@@ -1,0 +1,13 @@
+{
+  "name": "fogon-recetario",
+  "version": "2.0.0",
+  "description": "Fogón — Recetario familiar compartido con extracción IA (n8n + Gemini + Apify) y modo Thermomix TM5",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node --no-warnings server.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

@@ -178,7 +178,7 @@
         </span>
         <div>
           <span class="font-serif text-xl font-semibold tracking-tight text-ink leading-none block">Fogón</span>
-          <span class="text-[11px] text-ink-subtle font-medium tracking-wide hidden sm:block">Tu recetario de cocina</span>
+          <span id="brand-sync-subtitle" class="text-[11px] text-ink-subtle font-medium tracking-wide hidden sm:block">Tu recetario de cocina</span>
         </div>
       </button>
 
@@ -610,10 +610,15 @@
       function getDefaultState() {
         return {
           recipes: structuredClone(SAMPLE_RECIPES),
+          personalPlans: {},
           pantry: structuredClone(SAMPLE_PANTRY),
           shoppingChecked: {},
           shoppingExtras: [],
           miseChecked: {},
+          userProfile: {
+            nombre: '',
+            pin: ''
+          },
           n8nConfig: {
             webhookUrl: DEFAULT_N8N_WEBHOOK_URL,
             authHeaderName: '',
@@ -659,10 +664,12 @@
           if (!mergedN8n.webhookUrl) mergedN8n.webhookUrl = DEFAULT_N8N_WEBHOOK_URL;
           return {
             recipes: Array.isArray(parsed.recipes) ? parsed.recipes.map(normalizeRecipe) : def.recipes,
+            personalPlans: parsed.personalPlans && typeof parsed.personalPlans === 'object' ? parsed.personalPlans : {},
             pantry: Array.isArray(parsed.pantry) ? parsed.pantry : def.pantry,
             shoppingChecked: parsed.shoppingChecked && typeof parsed.shoppingChecked === 'object' ? parsed.shoppingChecked : {},
             shoppingExtras: Array.isArray(parsed.shoppingExtras) ? parsed.shoppingExtras : [],
             miseChecked: parsed.miseChecked && typeof parsed.miseChecked === 'object' ? parsed.miseChecked : {},
+            userProfile: { ...def.userProfile, ...(parsed.userProfile || {}) },
             n8nConfig: mergedN8n,
             uiPrefs: { ...def.uiPrefs, ...(parsed.uiPrefs || {}) }
           };
@@ -689,6 +696,7 @@
         searchQuery: '',
         statusFilter: 'todas',      // todas | por_probar | este_mes | hecha
         tagFilter: '',
+        showTags: false,            // collapsible tag bar for cleaner photo-first header
         tm5Only: false,             // filter recipes with Thermomix TM5 mode
         recipeMethod: {},           // { [recipeId]: 'tradicional' | 'tm5' }
         adaptingTm5Id: null,        // recipeId currently calling n8n to adapt to TM5
@@ -697,6 +705,189 @@
         cookingSession: null,       // { recipeId, stepIdx, method, showIngredients, wakeLock }
         pantrySearch: ''
       };
+
+      // Shared VPS backend state (auto-detected via /api/health; falls back gracefully to localStorage offline)
+      const server = {
+        connected: false,
+        pinRequired: false,
+        n8nConfigured: false,
+        syncing: false
+      };
+
+      function getServerHeaders() {
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.userProfile?.pin) headers['X-Fogon-Pin'] = state.userProfile.pin;
+        return headers;
+      }
+
+      function recordPersonalPlan(recipe) {
+        if (!recipe || !recipe.id) return;
+        state.personalPlans[recipe.id] = {
+          estado: recipe.estado,
+          raciones_planificadas: recipe.raciones_planificadas,
+          fecha_planificada: recipe.fecha_planificada || ''
+        };
+      }
+
+      function applyPersonalPlans(sharedRecipes) {
+        return sharedRecipes.map(raw => {
+          const norm = normalizeRecipe(raw);
+          const local = state.personalPlans[norm.id];
+          if (local) {
+            return {
+              ...norm,
+              estado: local.estado || norm.estado,
+              raciones_planificadas: local.raciones_planificadas || norm.raciones_planificadas,
+              fecha_planificada: local.fecha_planificada !== undefined ? local.fecha_planificada : norm.fecha_planificada
+            };
+          }
+          return norm;
+        });
+      }
+
+      function updateSyncSubtitle() {
+        const el = document.getElementById('brand-sync-subtitle');
+        if (!el) return;
+        if (server.connected) {
+          el.innerHTML = '<span class="inline-flex items-center gap-1 text-olive-700"><span class="w-1.5 h-1.5 rounded-full bg-olive-600"></span>Recetario compartido</span>';
+        } else {
+          el.textContent = 'Tu recetario de cocina';
+        }
+      }
+
+      async function detectServerAndSync(silent = false) {
+        if (window.location.protocol === 'file:') return;
+        try {
+          const ctrl = new AbortController();
+          const t = setTimeout(() => ctrl.abort(), 2500);
+          const hRes = await fetch('/api/health', { signal: ctrl.signal, cache: 'no-store' });
+          clearTimeout(t);
+          if (!hRes.ok) return;
+          const health = await hRes.json().catch(() => null);
+          if (!health || health.mode !== 'vps-shared') return;
+
+          server.connected = true;
+          server.pinRequired = Boolean(health.pinRequired);
+          server.n8nConfigured = Boolean(health.n8nConfigured);
+          updateSyncSubtitle();
+
+          // Save any existing personal states before replacing shared recipe list
+          state.recipes.forEach(r => {
+            if (!state.personalPlans[r.id] && (r.estado === 'este_mes' || r.estado === 'hecha')) {
+              recordPersonalPlan(r);
+            }
+          });
+
+          let listRes = await fetch('/api/recipes', { cache: 'no-store' });
+          if (!listRes.ok) return;
+          let listData = await listRes.json();
+          let shared = Array.isArray(listData.recipes) ? listData.recipes : [];
+
+          if (shared.length === 0) {
+            const seedRes = await fetch('/api/recipes/seed', {
+              method: 'POST',
+              headers: getServerHeaders(),
+              body: JSON.stringify({ recipes: SAMPLE_RECIPES })
+            });
+            if (seedRes.ok) {
+              const seedData = await seedRes.json();
+              shared = Array.isArray(seedData.recipes) ? seedData.recipes : shared;
+            }
+          }
+
+          if (shared.length > 0) {
+            state.recipes = applyPersonalPlans(shared);
+            saveState();
+            renderApp();
+          }
+        } catch {
+          // Offline or static host (GitHub Pages / local file) -> stay in localStorage mode cleanly
+        }
+      }
+
+      async function syncSaveRecipeToServer(recipe, isEdit = false) {
+        if (!server.connected) return recipe;
+        const payload = {
+          ...recipe,
+          // Keep shared default neutral so one person's weekly plan doesn't overwrite others
+          estado: 'por_probar',
+          raciones_planificadas: recipe.raciones_base,
+          fecha_planificada: ''
+        };
+        const endpoint = isEdit ? `/api/recipes/${encodeURIComponent(recipe.id)}` : '/api/recipes';
+        const res = await fetch(endpoint, {
+          method: isEdit ? 'PUT' : 'POST',
+          headers: getServerHeaders(),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401 && data.error === 'pin_required') {
+          const pin = prompt('Introduce el código familiar para guardar cambios:');
+          if (pin) {
+            state.userProfile.pin = pin.trim();
+            saveState();
+            return syncSaveRecipeToServer(recipe, isEdit);
+          }
+          throw new Error('Se requiere el código familiar.');
+        }
+        if (!res.ok) throw new Error(data.message || `Error servidor (HTTP ${res.status})`);
+        const saved = normalizeRecipe(data.recipe || recipe);
+        return {
+          ...saved,
+          estado: recipe.estado,
+          raciones_planificadas: recipe.raciones_planificadas,
+          fecha_planificada: recipe.fecha_planificada
+        };
+      }
+
+      async function syncDeleteRecipeFromServer(id) {
+        if (!server.connected) return;
+        const res = await fetch(`/api/recipes/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: getServerHeaders()
+        });
+        if (res.status === 401) {
+          const pin = prompt('Introduce el código familiar para eliminar recetas:');
+          if (pin) {
+            state.userProfile.pin = pin.trim();
+            saveState();
+            return syncDeleteRecipeFromServer(id);
+          }
+          throw new Error('Se requiere el código familiar.');
+        }
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          throw new Error(data.message || `HTTP ${res.status}`);
+        }
+      }
+
+      async function callExtractEndpoint(payload) {
+        if (server.connected && server.n8nConfigured) {
+          const res = await fetch('/api/extract', {
+            method: 'POST',
+            headers: getServerHeaders(),
+            body: JSON.stringify(payload)
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+          return data;
+        }
+        if (!state.n8nConfig.webhookUrl) {
+          throw new Error('Configura primero la URL del webhook de n8n en Ajustes.');
+        }
+        const headers = { 'Content-Type': 'application/json' };
+        if (state.n8nConfig.authHeaderName && state.n8nConfig.authHeaderValue) {
+          headers[state.n8nConfig.authHeaderName] = state.n8nConfig.authHeaderValue;
+        }
+        const res = await fetch(state.n8nConfig.webhookUrl, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+        return data;
+      }
 
       /* =====================================================================
          3. UTILITIES (METRIC, NORMALIZATION, ESCAPING, PLATFORM DETECTION)
@@ -864,7 +1055,8 @@
             instruccion: (p.instruccion || '').trim(),
             tiempo_min: Math.max(0, Number(p.tiempo_min) || 0)
           })).filter(p => p.instruccion).sort((a, b) => a.orden - b.orden),
-          thermomix_tm5: normalizeThermomixTm5(r.thermomix_tm5)
+          thermomix_tm5: normalizeThermomixTm5(r.thermomix_tm5),
+          anadida_por: (r.anadida_por || '').trim()
         };
       }
 
@@ -1235,6 +1427,7 @@
             const hay = [
               r.titulo,
               r.autor,
+              r.anadida_por || '',
               r.dificultad,
               ...r.etiquetas,
               ...r.ingredientes.map(i => i.nombre)
@@ -1270,83 +1463,100 @@
           : filtered;
 
         return `
-          <section class="animate-fade-up space-y-6">
-            <!-- Header + Search + View Switcher -->
-            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-              <div>
-                <h1 class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink">Tu recetario</h1>
-                <p class="text-sm text-ink-muted mt-1">Recetas de Instagram, YouTube y la web, listas para cocinar, TM5 y comprar.</p>
+          <section class="animate-fade-up space-y-5">
+            <!-- Ultra-clean top bar: search + compact filters so photography starts immediately -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div class="flex items-baseline gap-2.5">
+                <h1 class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink">Recetario</h1>
+                ${server.connected ? `
+                  <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-olive-50 border border-olive-100 text-[11px] font-semibold text-olive-700">
+                    <span class="w-1.5 h-1.5 rounded-full bg-olive-600"></span>
+                    Compartido
+                  </span>
+                ` : ''}
               </div>
               <div class="flex items-center gap-2 w-full sm:w-auto">
-                <div class="relative flex-1 sm:w-64">
+                <div class="relative flex-1 sm:w-72">
                   <svg class="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-                  <input id="recipe-search-input" type="search" value="${escapeHtml(ui.searchQuery)}" placeholder="Buscar plato o ingrediente…"
-                    class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-surface border border-hairline text-sm text-ink placeholder:text-ink-subtle shadow-soft transition" />
+                  <input id="recipe-search-input" type="search" value="${escapeHtml(ui.searchQuery)}" placeholder="Buscar receta o ingrediente…"
+                    class="w-full pl-10 pr-4 py-2 rounded-2xl bg-surface border border-hairline text-sm text-ink placeholder:text-ink-subtle shadow-soft transition" />
                 </div>
                 <div class="inline-flex bg-surface border border-hairline rounded-2xl p-1 shadow-soft shrink-0" role="group" aria-label="Vista">
-                  <button data-recipe-view="galeria" type="button" title="Vista galería fotográfica"
-                    class="p-2 rounded-xl transition ${viewMode === 'galeria' ? 'bg-ink text-white' : 'text-ink-subtle hover:text-ink'}">
+                  <button data-recipe-view="galeria" type="button" title="Muro fotográfico Pinterest"
+                    class="p-1.5 rounded-xl transition ${viewMode === 'galeria' ? 'bg-ink text-white' : 'text-ink-subtle hover:text-ink'}">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
                   </button>
                   <button data-recipe-view="tarjetas" type="button" title="Vista fichas"
-                    class="p-2 rounded-xl transition ${viewMode === 'tarjetas' ? 'bg-ink text-white' : 'text-ink-subtle hover:text-ink'}">
+                    class="p-1.5 rounded-xl transition ${viewMode === 'tarjetas' ? 'bg-ink text-white' : 'text-ink-subtle hover:text-ink'}">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg>
                   </button>
                 </div>
               </div>
             </div>
 
-            <!-- Status Filters + TM5 Toggle + Tags -->
+            <!-- Single sleek filter strip (tags stay tucked away until tapped) -->
             <div class="space-y-2.5">
               <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
                 ${statusTabs.map(t => `
-                  <button data-status-filter="${t.id}" class="shrink-0 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-all flex items-center gap-1.5 ${
+                  <button data-status-filter="${t.id}" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-all flex items-center gap-1.5 ${
                     ui.statusFilter === t.id
                       ? 'bg-ink text-white border-ink shadow-sm'
                       : 'bg-surface text-ink-muted border-hairline hover:border-ink-subtle hover:text-ink'
                   }">
                     <span>${t.label}</span>
-                    <span class="text-xs tabular-nums ${ui.statusFilter === t.id ? 'text-white/75' : 'text-ink-subtle'}">${counts[t.id]}</span>
+                    <span class="text-[11px] tabular-nums ${ui.statusFilter === t.id ? 'text-white/75' : 'text-ink-subtle'}">${counts[t.id]}</span>
                   </button>
                 `).join('')}
-                <button data-tm5-filter type="button" class="shrink-0 px-3.5 py-2 rounded-xl text-sm font-semibold border transition-all flex items-center gap-1.5 ${
+                <button data-tm5-filter type="button" class="shrink-0 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-all flex items-center gap-1.5 ${
                   ui.tm5Only
                     ? 'bg-olive-600 text-white border-olive-600 shadow-sm'
                     : 'bg-olive-50/70 text-olive-700 border-olive-100 hover:bg-olive-100/70'
                 }">
                   <span>TM5</span>
-                  <span class="text-xs tabular-nums ${ui.tm5Only ? 'text-white/80' : 'text-olive-600'}">${counts.tm5}</span>
+                  <span class="text-[11px] tabular-nums ${ui.tm5Only ? 'text-white/80' : 'text-olive-600'}">${counts.tm5}</span>
                 </button>
+                ${allTags.length ? `
+                  <button data-toggle-tags type="button" class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all flex items-center gap-1 ${
+                    ui.showTags || ui.tagFilter
+                      ? 'bg-terracotta-50 text-terracotta-700 border-terracotta-200'
+                      : 'bg-sand/70 text-ink-muted border-transparent hover:bg-sand'
+                  }">
+                    <span>${ui.tagFilter ? `#${escapeHtml(ui.tagFilter)}` : 'Etiquetas'}</span>
+                    <span class="text-[10px]">${ui.showTags ? '▴' : '▾'}</span>
+                  </button>
+                ` : ''}
               </div>
 
-              ${allTags.length ? `
-                <div class="flex items-center sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar">
-                  ${ui.tagFilter ? `<button data-tag-filter="" class="shrink-0 text-xs font-semibold px-2.5 py-1 rounded-lg bg-terracotta-50 text-terracotta-700 border border-terracotta-200">&times; ${escapeHtml(ui.tagFilter)}</button>` : ''}
+              ${(ui.showTags || ui.tagFilter) && allTags.length ? `
+                <div class="flex items-center flex-wrap gap-1.5 animate-fade-up">
+                  ${ui.tagFilter ? `<button data-tag-filter="" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-terracotta-500 text-white">&times; ${escapeHtml(ui.tagFilter)}</button>` : ''}
                   ${allTags.filter(t => t !== ui.tagFilter).map(tag => `
-                    <button data-tag-filter="${escapeHtml(tag)}" class="shrink-0 text-xs font-medium px-2.5 py-1 rounded-lg bg-sand/70 hover:bg-sand text-ink-muted transition-colors">#${escapeHtml(tag)}</button>
+                    <button data-tag-filter="${escapeHtml(tag)}" class="text-xs font-medium px-2.5 py-1 rounded-full bg-surface border border-hairline hover:border-ink-subtle text-ink-muted transition-colors">#${escapeHtml(tag)}</button>
                   `).join('')}
                 </div>
               ` : ''}
             </div>
 
-            <!-- Editorial Spotlight Hero (Next Planned Dish) -->
+            <!-- Cinematic Editorial Hero Spotlight -->
             ${showHero && nextPlanned ? renderHeroSpotlight(nextPlanned) : ''}
 
-            <!-- Recipe Gallery / Cards Grid -->
+            <!-- Pinterest Editorial Photo Masonry Wall / Compact Cards -->
             ${(gridRecipes.length || (showHero && nextPlanned)) ? `
-              ${gridRecipes.length ? `
-                <div class="${viewMode === 'galeria'
-                  ? 'grid grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5'
-                  : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5'}">
-                  ${gridRecipes.map(r => viewMode === 'galeria' ? renderVisualGalleryCard(r) : renderRecipeCard(r)).join('')}
+              ${gridRecipes.length ? (viewMode === 'galeria' ? `
+                <div class="columns-2 lg:columns-3 gap-3.5 sm:gap-5 [column-fill:_balance]">
+                  ${gridRecipes.map((r, i) => renderVisualGalleryCard(r, i)).join('')}
                 </div>
-              ` : ''}
+              ` : `
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                  ${gridRecipes.map(renderRecipeCard).join('')}
+                </div>
+              `) : ''}
             ` : `
               <div class="bg-surface border border-hairline rounded-3xl p-10 text-center shadow-soft">
                 <p class="font-serif text-xl text-ink font-medium">No hay recetas con ese filtro</p>
                 <p class="text-sm text-ink-muted mt-1.5">Prueba limpiando la búsqueda o añade una receta nueva desde un enlace.</p>
                 <div class="mt-5 flex flex-wrap justify-center gap-2">
-                  ${(ui.searchQuery || ui.statusFilter !== 'todas' || ui.tagFilter) ? `
+                  ${(ui.searchQuery || ui.statusFilter !== 'todas' || ui.tagFilter || ui.tm5Only) ? `
                     <button data-clear-filters class="px-4 py-2 rounded-xl bg-sand text-ink text-sm font-semibold hover:bg-hairline transition">Ver todas</button>
                   ` : ''}
                   <button data-open-add class="px-4 py-2 rounded-xl bg-terracotta-500 text-white text-sm font-semibold hover:bg-terracotta-600 transition">Añadir receta</button>
@@ -1362,19 +1572,19 @@
         const fallback = getFallbackImageDataUrl(r.titulo);
         const imgSrc = r.imagen_url || fallback;
         const label = r.estado === 'este_mes'
-          ? (r.fecha_planificada ? `Próxima en el fogón · ${formatHumanDate(r.fecha_planificada)}` : 'Planificada para este mes')
-          : 'Destacada en tu recetario';
+          ? (r.fecha_planificada ? `Próxima en el fogón · ${formatHumanDate(r.fecha_planificada)}` : 'En tu plan de este mes')
+          : 'Destacada';
 
         return `
-          <article class="group relative rounded-[28px] overflow-hidden shadow-lifted bg-ink min-h-[270px] sm:min-h-[320px] flex items-end">
+          <article class="group relative rounded-[30px] overflow-hidden shadow-lifted bg-ink min-h-[320px] sm:min-h-[390px] flex items-end">
             <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(r.titulo)}"
               onerror="this.onerror=null;this.src='${fallback}'"
               class="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700" />
-            <div class="absolute inset-0 bg-gradient-to-t from-[#16120F]/90 via-[#16120F]/45 to-black/15"></div>
+            <div class="absolute inset-0 bg-gradient-to-t from-[#14100D]/90 via-[#14100D]/30 to-transparent"></div>
 
-            <!-- Top badges -->
+            <!-- Minimal top badges -->
             <div class="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
-              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-terracotta-500 text-white shadow-sm">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-terracotta-500/95 backdrop-blur-sm text-white shadow-sm">
                 ${escapeHtml(label)}
               </span>
               <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/95 text-ink shadow-sm">
@@ -1384,29 +1594,28 @@
             </div>
 
             <!-- Bottom content -->
-            <div class="relative z-10 w-full p-5 sm:p-7 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+            <div class="relative z-10 w-full p-5 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer max-w-xl">
                 <p class="text-xs font-medium text-white/80 mb-1.5 flex flex-wrap items-center gap-2">
-                  <span>${escapeHtml(r.autor)}</span>
-                  <span>&middot;</span>
                   <span class="tabular-nums">${r.tiempo_total_min} min</span>
                   <span>&middot;</span>
                   <span class="tabular-nums">${r.raciones_planificadas || r.raciones_base} rac.</span>
-                  ${r.mise_en_place.length ? `<span>&middot; ${r.mise_en_place.length} prep. previas</span>` : ''}
+                  ${r.thermomix_tm5?.pasos?.length ? `<span>&middot;</span><span class="text-olive-100 font-semibold">TM5</span>` : ''}
+                  ${r.anadida_por ? `<span>&middot;</span><span>Por ${escapeHtml(r.anadida_por)}</span>` : ''}
                 </p>
-                <h2 class="font-serif text-2xl sm:text-3xl font-semibold text-white leading-tight group-hover:text-terracotta-100 transition-colors">
+                <h2 class="font-serif text-2xl sm:text-4xl font-semibold text-white leading-[1.12] group-hover:text-terracotta-100 transition-colors">
                   ${escapeHtml(r.titulo)}
                 </h2>
               </div>
 
               <div class="flex items-center gap-2 shrink-0">
                 <button data-start-cooking="${escapeHtml(r.id)}" type="button"
-                  class="px-4 py-2.5 rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+                  class="px-5 py-3 rounded-2xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
                   <span>Cocinar</span>
                 </button>
                 <button data-open-recipe="${escapeHtml(r.id)}" type="button"
-                  class="px-4 py-2.5 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/25 text-xs sm:text-sm font-semibold transition">
+                  class="px-4 py-3 rounded-2xl bg-white/15 hover:bg-white/25 backdrop-blur-md text-white border border-white/25 text-xs sm:text-sm font-semibold transition">
                   Ver ficha
                 </button>
               </div>
@@ -1415,33 +1624,33 @@
         `;
       }
 
-      function renderVisualGalleryCard(r) {
-        const platform = detectPlatform(r.url_origen);
+      function renderVisualGalleryCard(r, idx = 0) {
         const isPlanned = r.estado === 'este_mes';
         const fallback = getFallbackImageDataUrl(r.titulo);
         const imgSrc = r.imagen_url || fallback;
+        // Organic Pinterest-style alternating portrait aspect ratios
+        const ratioClass = idx % 3 === 0 ? 'aspect-[3/4]' : (idx % 3 === 1 ? 'aspect-[4/5]' : 'aspect-[10/13]');
 
         return `
-          <article class="group relative aspect-[4/5] rounded-[24px] overflow-hidden bg-sand shadow-soft hover:shadow-lifted transition-all duration-300">
+          <article class="break-inside-avoid mb-3.5 sm:mb-5 group relative ${ratioClass} rounded-[26px] overflow-hidden bg-sand shadow-soft hover:shadow-lifted transition-all duration-300">
             <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer absolute inset-0">
               <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(r.titulo)}" loading="lazy"
                 onerror="this.onerror=null;this.src='${fallback}'"
                 class="w-full h-full object-cover group-hover:scale-[1.05] transition-transform duration-700" />
-              <div class="absolute inset-0 bg-gradient-to-t from-[#181411]/90 via-[#181411]/25 to-black/10"></div>
+              <div class="absolute inset-0 bg-gradient-to-t from-[#16120F]/90 via-[#16120F]/20 to-transparent"></div>
             </div>
 
-            <!-- Top Row: Platform + Quick Plan Button -->
-            <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1.5 pointer-events-none">
-              <span class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold bg-white/95 text-ink shadow-sm">
-                ${platformIconSvg(platform.id, 'w-3 h-3')}
-                <span class="hidden sm:inline">${platform.label}</span>
-              </span>
+            <!-- Minimal floating quick-plan pill (lets photography breathe) -->
+            <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-1.5 pointer-events-none">
+              ${r.thermomix_tm5?.pasos?.length ? `
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-olive-600/95 text-white shadow-sm">TM5</span>
+              ` : '<span></span>'}
 
               <button data-toggle-plan="${escapeHtml(r.id)}" type="button" title="${isPlanned ? 'Quitar del plan' : 'Planificar este mes'}"
-                class="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-semibold shadow-sm transition active:scale-95 ${
+                class="pointer-events-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-sm transition active:scale-95 ${
                   isPlanned
                     ? 'bg-amberwarm-600 text-white'
-                    : 'bg-black/45 hover:bg-terracotta-500 backdrop-blur-md text-white border border-white/20'
+                    : 'bg-black/40 hover:bg-terracotta-500 backdrop-blur-md text-white border border-white/20'
                 }">
                 ${isPlanned
                   ? `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>Este mes</span>`
@@ -1450,24 +1659,15 @@
               </button>
             </div>
 
-            <!-- Bottom Overlay Content -->
-            <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer absolute inset-x-0 bottom-0 p-3.5 sm:p-4 text-white">
-              <div class="flex flex-wrap items-center gap-1.5 text-[10px] sm:text-[11px] text-white/85 font-medium mb-1.5">
-                <span class="inline-flex items-center gap-1 bg-black/40 backdrop-blur-sm px-2 py-0.5 rounded-full tabular-nums">
-                  <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                  ${r.tiempo_total_min} min
-                </span>
-                <span class="bg-black/40 backdrop-blur-sm px-2 py-0.5 rounded-full">${escapeHtml(r.dificultad)}</span>
-                ${r.thermomix_tm5?.pasos?.length ? `<span class="bg-olive-600/95 px-2 py-0.5 rounded-full text-white font-semibold">TM5</span>` : ''}
-                ${r.estado === 'hecha' ? `<span class="bg-white/25 backdrop-blur-sm px-2 py-0.5 rounded-full text-white">Hecha</span>` : ''}
-              </div>
-
-              <h2 class="font-serif text-base sm:text-xl font-semibold leading-snug line-clamp-2 drop-shadow-sm group-hover:text-terracotta-100 transition-colors">
+            <!-- Clean magazine title & essential metadata over lower vignette -->
+            <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer absolute inset-x-0 bottom-0 p-4 sm:p-5 text-white">
+              <h2 class="font-serif text-lg sm:text-[22px] font-semibold leading-[1.18] line-clamp-2 drop-shadow-sm group-hover:text-terracotta-100 transition-colors">
                 ${escapeHtml(r.titulo)}
               </h2>
-
-              <p class="mt-1 text-[11px] text-white/75 truncate">
-                ${escapeHtml(r.autor)} &middot; <span class="tabular-nums">${r.raciones_base} rac.</span>
+              <p class="mt-1.5 text-[11px] sm:text-xs text-white/80 flex items-center gap-1.5 truncate">
+                <span class="tabular-nums font-medium">${r.tiempo_total_min} min</span>
+                <span>&middot;</span>
+                <span class="truncate">${escapeHtml(r.anadida_por ? `Por ${r.anadida_por}` : r.autor)}</span>
               </p>
             </div>
           </article>
@@ -2421,11 +2621,11 @@
       }
 
       function renderLinkExtractTab(container, onExtracted) {
-        const hasWebhook = Boolean(state.n8nConfig.webhookUrl);
+        const hasWebhook = Boolean((server.connected && server.n8nConfigured) || state.n8nConfig.webhookUrl);
         container.innerHTML = `
           <div class="space-y-4">
             <p class="text-sm text-ink-muted">
-              Pega el enlace de un Reel de <strong>Instagram</strong>, vídeo de <strong>YouTube</strong> o blog culinario. Si Instagram bloquea la lectura automática, puedes pegar también la descripción o ingredientes debajo.
+              Pega el enlace de un Reel de <strong>Instagram</strong>, vídeo de <strong>YouTube</strong> o blog culinario. Fogón lo procesará con IA en sistema métrico y modo <strong>Thermomix TM5</strong>.
             </p>
 
             <form id="extract-link-form" class="space-y-3">
@@ -2438,9 +2638,9 @@
 
               <div>
                 <label for="extract-text-input" class="block text-xs font-semibold text-ink mb-1.5">
-                  Texto / descripción del Reel o post <span class="font-normal text-ink-subtle">(opcional, recomendado para Instagram)</span>
+                  Texto / descripción <span class="font-normal text-ink-subtle">(opcional)</span>
                 </label>
-                <textarea id="extract-text-input" rows="3" placeholder="Pega aquí la descripción, ingredientes o notas si el enlace requiere inicio de sesión…"
+                <textarea id="extract-text-input" rows="3" placeholder="Pega aquí texto extra o ingredientes si quieres complementar la URL…"
                   class="w-full px-3.5 py-2.5 rounded-2xl bg-canvas border border-hairline text-sm text-ink placeholder:text-ink-subtle"></textarea>
               </div>
 
@@ -2448,14 +2648,14 @@
                 <div class="p-3.5 rounded-2xl bg-amberwarm-50 border border-amberwarm-100 text-xs text-amberwarm-700 flex items-start justify-between gap-3">
                   <div>
                     <p class="font-semibold">Webhook de n8n no configurado</p>
-                    <p class="mt-0.5">Importa <code>n8n-extraer-receta-fogon.json</code> en tu n8n, pega la URL en Ajustes o prueba con la extracción demo.</p>
+                    <p class="mt-0.5">Configura la URL en Ajustes o prueba con la extracción demo.</p>
                   </div>
                   <button id="goto-settings-from-modal" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-white border border-amberwarm-100 font-semibold text-ink hover:bg-sand transition">Ajustes</button>
                 </div>
               ` : `
                 <div class="p-3 rounded-2xl bg-olive-50 border border-olive-100 text-xs text-olive-700 flex items-center justify-between gap-2">
-                  <span class="truncate">Conectado a: <strong>${escapeHtml(state.n8nConfig.webhookUrl)}</strong></span>
-                  <button id="goto-settings-from-modal" type="button" class="shrink-0 underline font-semibold">Cambiar</button>
+                  <span class="truncate">${server.connected && server.n8nConfigured ? 'Conectado vía servidor compartido (n8n + caché de fotos)' : `Conectado a: <strong>${escapeHtml(state.n8nConfig.webhookUrl)}</strong>`}</span>
+                  <button id="goto-settings-from-modal" type="button" class="shrink-0 underline font-semibold">Ajustes</button>
                 </div>
               `}
 
@@ -2468,7 +2668,7 @@
                 </button>
                 <button id="simulate-extract-btn" type="button"
                   class="py-3 px-4 rounded-2xl bg-sand hover:bg-hairline text-ink text-sm font-semibold transition">
-                  Simular extracción demo
+                  Simular demo
                 </button>
               </div>
             </form>
@@ -2498,7 +2698,7 @@
 
         document.getElementById('simulate-extract-btn').addEventListener('click', () => {
           const url = urlInput.value.trim() || 'https://www.instagram.com/reel/demoBerenjenasMiso/';
-          const demo = normalizeRecipe({ ...DEMO_EXTRACTED_RECIPES[0], id: uid('rec'), url_origen: url });
+          const demo = normalizeRecipe({ ...DEMO_EXTRACTED_RECIPES[0], id: uid('rec'), url_origen: url, anadida_por: state.userProfile.nombre });
           showToast('Receta extraída (demo). Revísala y guarda.', 'success');
           onExtracted(demo);
         });
@@ -2514,40 +2714,31 @@
             statusBox.textContent = 'Introduce una URL válida o pega el texto de la receta.';
             return;
           }
-          if (!state.n8nConfig.webhookUrl) return;
+          if (!hasWebhook) return;
 
           const btn = document.getElementById('run-extract-btn');
           btn.disabled = true;
           btn.innerHTML = '<span>Extrayendo con Gemini en n8n…</span>';
           statusBox.className = 'text-xs rounded-2xl p-3.5 bg-sand text-ink-muted';
-          statusBox.textContent = 'Procesando receta y convirtiendo unidades al sistema métrico…';
+          statusBox.textContent = 'Procesando receta, foto y adaptación Thermomix TM5…';
 
           try {
-            const headers = { 'Content-Type': 'application/json' };
-            if (state.n8nConfig.authHeaderName && state.n8nConfig.authHeaderValue) {
-              headers[state.n8nConfig.authHeaderName] = state.n8nConfig.authHeaderValue;
-            }
-            const res = await fetch(state.n8nConfig.webhookUrl, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify({
-                url,
-                texto_opcional: textoOpcional,
-                plataforma: detectPlatform(url).id,
-                idioma: 'es',
-                sistema_metrico: true
-              })
+            const data = await callExtractEndpoint({
+              url,
+              texto_opcional: textoOpcional,
+              plataforma: detectPlatform(url).id,
+              idioma: 'es',
+              sistema_metrico: true
             });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) {
-              const serverMsg = data.message || `HTTP ${res.status}`;
-              throw new Error(serverMsg);
-            }
             const candidate = Array.isArray(data) ? data[0] : (data.receta || data.recipe || data.data || data);
             if (!candidate || !candidate.titulo) {
               throw new Error('El webhook respondió sin un objeto de receta válido (falta "titulo").');
             }
-            const normalized = normalizeRecipe({ ...candidate, url_origen: candidate.url_origen || url });
+            const normalized = normalizeRecipe({
+              ...candidate,
+              url_origen: candidate.url_origen || url,
+              anadida_por: candidate.anadida_por || state.userProfile.nombre
+            });
             showToast('¡Receta extraída con éxito! Revísala antes de guardar.', 'success');
             onExtracted(normalized);
           } catch (err) {
@@ -2592,13 +2783,19 @@
           </form>
         `;
 
-        document.getElementById('json-import-form').addEventListener('submit', e => {
+        document.getElementById('json-import-form').addEventListener('submit', async e => {
           e.preventDefault();
           const errEl = document.getElementById('json-import-error');
           try {
             const parsed = JSON.parse(document.getElementById('json-import-textarea').value);
             const list = Array.isArray(parsed) ? parsed : [parsed];
-            const imported = list.map(item => normalizeRecipe({ ...item, id: uid('rec') }));
+            const imported = [];
+            for (const item of list) {
+              const norm = normalizeRecipe({ ...item, id: uid('rec'), anadida_por: item.anadida_por || state.userProfile.nombre });
+              const saved = await syncSaveRecipeToServer(norm, false);
+              recordPersonalPlan(saved);
+              imported.push(saved);
+            }
             state.recipes = [...imported, ...state.recipes];
             saveState();
             closeModal();
@@ -2609,7 +2806,7 @@
               renderApp();
             }
           } catch (err) {
-            errEl.textContent = `JSON inválido: ${err.message}`;
+            errEl.textContent = `Error al importar: ${err.message}`;
             errEl.classList.remove('hidden');
           }
         });
@@ -2653,8 +2850,21 @@
                   class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
               </div>
               <div class="sm:col-span-2">
-                <label class="block text-xs font-semibold text-ink mb-1">URL de imagen (opcional)</label>
-                <input name="imagen_url" type="url" value="${escapeHtml(r.imagen_url)}" placeholder="https://…"
+                <label class="block text-xs font-semibold text-ink mb-1">Foto del plato (URL o subir foto)</label>
+                <div class="flex gap-2">
+                  <input id="manual-imagen-url" name="imagen_url" type="text" value="${escapeHtml(r.imagen_url)}" placeholder="https://… o /uploads/…"
+                    class="flex-1 px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
+                  ${server.connected ? `
+                    <label class="shrink-0 px-3.5 py-2.5 rounded-xl bg-sand hover:bg-hairline text-ink text-xs font-semibold cursor-pointer flex items-center gap-1.5 transition">
+                      <span>Subir foto</span>
+                      <input id="manual-photo-upload" type="file" accept="image/*" class="hidden" />
+                    </label>
+                  ` : ''}
+                </div>
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-xs font-semibold text-ink mb-1">Compartida por (opcional)</label>
+                <input name="anadida_por" value="${escapeHtml(r.anadida_por || state.userProfile.nombre || '')}" placeholder="Ej. Juan, Marta…"
                   class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
               </div>
               <div class="grid grid-cols-3 gap-2 sm:col-span-2">
@@ -2767,8 +2977,38 @@
         document.getElementById('add-ing-row-btn').addEventListener('click', () => appendIngRow());
         document.getElementById('add-step-row-btn').addEventListener('click', () => appendStepRow());
 
-        document.getElementById('manual-recipe-form').addEventListener('submit', e => {
+        const photoUploadInput = document.getElementById('manual-photo-upload');
+        if (photoUploadInput) {
+          photoUploadInput.addEventListener('change', async (ev) => {
+            const file = ev.target.files?.[0];
+            if (!file) return;
+            try {
+              showToast('Subiendo foto…');
+              const dataUrl = await new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+              });
+              const res = await fetch('/api/upload-image', {
+                method: 'POST',
+                headers: getServerHeaders(),
+                body: JSON.stringify({ dataUrl })
+              });
+              const data = await res.json().catch(() => ({}));
+              if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+              document.getElementById('manual-imagen-url').value = data.url;
+              showToast('Foto subida y lista.', 'success');
+            } catch (err) {
+              showToast(`No se pudo subir la foto: ${err.message}`, 'error');
+            }
+          });
+        }
+
+        document.getElementById('manual-recipe-form').addEventListener('submit', async e => {
           e.preventDefault();
+          const submitBtn = e.target.querySelector('button[type="submit"]');
+          if (submitBtn) submitBtn.disabled = true;
           const fd = new FormData(e.target);
 
           const ingredientes = Array.from(ingList.querySelectorAll('.ing-row')).map(row => ({
@@ -2785,8 +3025,11 @@
             tiempo_min: Number(row.querySelector('[data-f="tiempo_min"]').value) || 0
           })).filter(p => p.instruccion);
 
+          const anadidaPor = String(fd.get('anadida_por') || '').trim();
+          if (anadidaPor) state.userProfile.nombre = anadidaPor;
+
           const racionesBase = Math.max(1, Number(fd.get('raciones_base')) || 2);
-          const updated = normalizeRecipe({
+          const candidate = normalizeRecipe({
             id: isEdit ? r.id : uid('rec'),
             titulo: fd.get('titulo'),
             url_origen: fd.get('url_origen'),
@@ -2802,19 +3045,27 @@
             mise_en_place: String(fd.get('mise_en_place') || '').split('\n').map(s => s.trim()).filter(Boolean),
             ingredientes,
             pasos,
-            thermomix_tm5: r.thermomix_tm5 || null
+            thermomix_tm5: r.thermomix_tm5 || null,
+            anadida_por: anadidaPor
           });
 
-          if (isEdit) {
-            state.recipes = state.recipes.map(item => item.id === updated.id ? updated : item);
-            showToast('Receta actualizada.', 'success');
-          } else {
-            state.recipes = [updated, ...state.recipes];
-            showToast('Receta guardada en tu recetario.', 'success');
+          try {
+            const saved = await syncSaveRecipeToServer(candidate, isEdit);
+            recordPersonalPlan(saved);
+            if (isEdit) {
+              state.recipes = state.recipes.map(item => item.id === saved.id ? saved : item);
+              showToast(server.connected ? 'Receta actualizada para todos.' : 'Receta actualizada.', 'success');
+            } else {
+              state.recipes = [saved, ...state.recipes];
+              showToast(server.connected ? 'Receta compartida con todos.' : 'Receta guardada en tu recetario.', 'success');
+            }
+            saveState();
+            closeModal();
+            openRecipeDetail(saved.id);
+          } catch (err) {
+            showToast(`Error al guardar: ${err.message}`, 'error');
+            if (submitBtn) submitBtn.disabled = false;
           }
-          saveState();
-          closeModal();
-          openRecipeDetail(updated.id);
         });
       }
 
@@ -2842,6 +3093,36 @@
           </div>
 
           <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
+            <!-- Profile & Shared VPS Sync -->
+            <form id="profile-config-form" class="p-4 rounded-2xl bg-canvas border border-hairline space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-serif text-base font-semibold text-ink">Perfil y sincronización</h3>
+                  <p class="text-xs text-ink-muted mt-0.5">
+                    ${server.connected
+                      ? 'Conectado al servidor compartido: las recetas se comparten entre todos; tu plan, compra y despensa son privados en este móvil.'
+                      : 'Modo local (este dispositivo). Al abrirlo desde tu VPS se sincronizará automáticamente.'}
+                  </p>
+                </div>
+                ${server.connected ? `<button id="manual-sync-btn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-olive-50 hover:bg-olive-100 text-olive-700 border border-olive-100 text-xs font-semibold transition">Sincronizar</button>` : ''}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-xs font-semibold text-ink mb-1">Tu nombre (para recetas que añadas)</label>
+                  <input name="nombre" type="text" value="${escapeHtml(state.userProfile.nombre)}" placeholder="Ej. Juan, Marta…"
+                    class="w-full px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink" />
+                </div>
+                ${server.pinRequired ? `
+                  <div>
+                    <label class="block text-xs font-semibold text-ink mb-1">Código familiar (PIN)</label>
+                    <input name="pin" type="password" value="${escapeHtml(state.userProfile.pin)}" placeholder="••••"
+                      class="w-full px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink" />
+                  </div>
+                ` : ''}
+              </div>
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-terracotta-600 text-white text-xs font-semibold transition">Guardar perfil</button>
+            </form>
+
             <!-- n8n Webhook Config -->
             <form id="n8n-config-form" class="space-y-3.5">
               <div>
@@ -2891,7 +3172,7 @@
             <div class="pt-4 border-t border-hairline space-y-3">
               <div>
                 <h3 class="font-serif text-base font-semibold text-ink">Copia de seguridad (localStorage)</h3>
-                <p class="text-xs text-ink-muted mt-0.5">Todos tus datos se guardan localmente en este dispositivo.</p>
+                <p class="text-xs text-ink-muted mt-0.5">Exporta o importa tus recetas, plan y despensa en formato JSON.</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button id="export-backup-btn" type="button" class="px-3.5 py-2 rounded-xl bg-surface border border-hairline hover:bg-sand text-xs font-semibold text-ink transition">Exportar respaldo (.json)</button>
@@ -2904,6 +3185,23 @@
             </div>
           </div>
         `, 'max-w-xl');
+
+        document.getElementById('profile-config-form').addEventListener('submit', e => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          state.userProfile.nombre = String(fd.get('nombre') || '').trim();
+          if (fd.has('pin')) state.userProfile.pin = String(fd.get('pin') || '').trim();
+          saveState();
+          showToast('Perfil guardado.', 'success');
+        });
+
+        const manualSyncBtn = document.getElementById('manual-sync-btn');
+        if (manualSyncBtn) {
+          manualSyncBtn.addEventListener('click', async () => {
+            await detectServerAndSync();
+            showToast('Recetario sincronizado con el servidor.', 'success');
+          });
+        }
 
         document.getElementById('n8n-config-form').addEventListener('submit', e => {
           e.preventDefault();
@@ -2921,27 +3219,39 @@
           const form = document.getElementById('n8n-config-form');
           const url = form.querySelector('[name="webhookUrl"]').value.trim();
           const resultEl = document.getElementById('webhook-test-result');
-          if (!url) {
+          const useServerProxy = server.connected && server.n8nConfigured;
+          if (!useServerProxy && !url) {
             resultEl.className = 'text-xs rounded-xl p-3 bg-amberwarm-50 text-amberwarm-700';
             resultEl.textContent = 'Introduce primero una URL de webhook.';
             return;
           }
           resultEl.className = 'text-xs rounded-xl p-3 bg-sand text-ink-muted';
-          resultEl.textContent = 'Probando conexión…';
+          resultEl.textContent = useServerProxy ? 'Probando conexión interna VPS → n8n…' : 'Probando conexión…';
           try {
-            const headers = { 'Content-Type': 'application/json' };
-            const hName = form.querySelector('[name="authHeaderName"]').value.trim();
-            const hVal = form.querySelector('[name="authHeaderValue"]').value.trim();
-            if (hName && hVal) headers[hName] = hVal;
-            const res = await fetch(url, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify({ ping: true, app: 'fogon' })
-            });
+            let res;
+            if (useServerProxy) {
+              res = await fetch('/api/ping-n8n', {
+                method: 'POST',
+                headers: serverHeaders(),
+                body: JSON.stringify({ ping: true, app: 'fogon' })
+              });
+            } else {
+              const headers = { 'Content-Type': 'application/json' };
+              const hName = form.querySelector('[name="authHeaderName"]').value.trim();
+              const hVal = form.querySelector('[name="authHeaderValue"]').value.trim();
+              if (hName && hVal) headers[hName] = hVal;
+              res = await fetch(url, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ ping: true, app: 'fogon' })
+              });
+            }
             resultEl.className = res.ok
               ? 'text-xs rounded-xl p-3 bg-olive-50 text-olive-700 border border-olive-100'
               : 'text-xs rounded-xl p-3 bg-amberwarm-50 text-amberwarm-700';
-            resultEl.textContent = res.ok ? `Conexión correcta (HTTP ${res.status}).` : `El servidor respondió con HTTP ${res.status}.`;
+            resultEl.textContent = res.ok
+              ? `Conexión correcta${useServerProxy ? ' (vía servidor VPS)' : ''} (HTTP ${res.status}).`
+              : `El servidor respondió con HTTP ${res.status}.`;
           } catch (err) {
             resultEl.className = 'text-xs rounded-xl p-3 bg-red-50 text-red-800 border border-red-200';
             resultEl.textContent = `No se pudo conectar (${err.message}). Revisa la URL o la configuración CORS en n8n.`;
@@ -3286,6 +3596,11 @@
           renderApp();
           return;
         }
+        if (target.hasAttribute('data-toggle-tags')) {
+          ui.showTags = !ui.showTags;
+          renderApp();
+          return;
+        }
         if (target.hasAttribute('data-tag-filter')) {
           ui.tagFilter = target.dataset.tagFilter;
           renderApp();
@@ -3296,6 +3611,7 @@
           ui.statusFilter = 'todas';
           ui.tagFilter = '';
           ui.tm5Only = false;
+          ui.showTags = false;
           renderApp();
           return;
         }
@@ -3307,12 +3623,12 @@
           return;
         }
 
-        // On-demand TM5 adaptation via n8n webhook
+        // On-demand TM5 adaptation via VPS proxy or n8n webhook
         if (target.dataset.adaptTm5) {
           const id = target.dataset.adaptTm5;
           const r = state.recipes.find(x => x.id === id);
           if (!r) return;
-          if (!state.n8nConfig.webhookUrl) {
+          if (!(server.connected && server.n8nConfigured) && !state.n8nConfig.webhookUrl) {
             showToast('Configura primero la URL del webhook de n8n en Ajustes.', 'error');
             openSettingsModal();
             return;
@@ -3320,23 +3636,14 @@
           ui.adaptingTm5Id = id;
           renderApp();
           try {
-            const headers = { 'Content-Type': 'application/json' };
-            if (state.n8nConfig.authHeaderName && state.n8nConfig.authHeaderValue) {
-              headers[state.n8nConfig.authHeaderName] = state.n8nConfig.authHeaderValue;
-            }
-            const res = await fetch(state.n8nConfig.webhookUrl, {
-              method: 'POST',
-              headers,
-              body: JSON.stringify({ modo: 'adaptar_tm5', modelo: 'TM5', receta: r })
-            });
-            const data = await res.json().catch(() => ({}));
-            if (!res.ok) throw new Error(data.message || `HTTP ${res.status}`);
+            const data = await callExtractEndpoint({ modo: 'adaptar_tm5', modelo: 'TM5', receta: r });
             const adapted = normalizeThermomixTm5(data.thermomix_tm5 || data.receta?.thermomix_tm5);
             if (!adapted) throw new Error('El webhook no devolvió pasos de Thermomix TM5.');
             r.thermomix_tm5 = adapted;
             ui.recipeMethod[id] = 'tm5';
+            await syncSaveRecipeToServer(r, true);
             saveState();
-            showToast('¡Receta adaptada a tu Thermomix TM5!', 'success');
+            showToast('¡Receta adaptada a Thermomix TM5 y guardada!', 'success');
           } catch (err) {
             showToast(`Error adaptando a TM5: ${err.message}`, 'error');
           } finally {
@@ -3357,30 +3664,32 @@
           return;
         }
 
-        // Toggle plan status (este_mes <-> por_probar)
+        // Toggle plan status (este_mes <-> por_probar) — stored per user/device
         if (target.dataset.togglePlan) {
           const id = target.dataset.togglePlan;
           const r = state.recipes.find(x => x.id === id);
           if (r) {
             if (r.estado === 'este_mes') {
               r.estado = 'por_probar';
-              showToast('Quitada de la planificación de este mes.');
+              showToast('Quitada de tu planificación de este mes.');
             } else {
               r.estado = 'este_mes';
               r.raciones_planificadas = r.raciones_planificadas || r.raciones_base;
-              showToast(`"${r.titulo.slice(0, 32)}…" añadida al plan y a la compra.`, 'success');
+              showToast(`"${r.titulo.slice(0, 32)}…" añadida a tu plan y compra.`, 'success');
             }
+            recordPersonalPlan(r);
             saveState();
             renderApp();
           }
           return;
         }
 
-        // Set explicit recipe status
+        // Set explicit recipe status (personal per device)
         if (target.dataset.setStatus) {
           const r = state.recipes.find(x => x.id === target.dataset.setStatus);
           if (r) {
             r.estado = target.dataset.statusVal;
+            recordPersonalPlan(r);
             saveState();
             renderApp();
             showToast(`Estado actualizado a "${STATUS_LABELS[r.estado]}".`);
@@ -3396,6 +3705,7 @@
           if (r) {
             if (r.estado === 'este_mes') {
               r.raciones_planificadas = Math.max(1, (r.raciones_planificadas || r.raciones_base) + delta);
+              recordPersonalPlan(r);
               saveState();
             } else {
               const cur = ui.previewServings[id] || r.raciones_base;
@@ -3423,12 +3733,18 @@
         if (target.dataset.deleteRecipe) {
           const id = target.dataset.deleteRecipe;
           const r = state.recipes.find(x => x.id === id);
-          if (r && confirm(`¿Eliminar "${r.titulo}"?`)) {
-            state.recipes = state.recipes.filter(x => x.id !== id);
-            ui.selectedRecipeId = null;
-            saveState();
-            renderApp();
-            showToast('Receta eliminada.');
+          if (r && confirm(`¿Eliminar "${r.titulo}"${server.connected ? ' del recetario compartido' : ''}?`)) {
+            try {
+              await syncDeleteRecipeFromServer(id);
+              state.recipes = state.recipes.filter(x => x.id !== id);
+              delete state.personalPlans[id];
+              ui.selectedRecipeId = null;
+              saveState();
+              renderApp();
+              showToast('Receta eliminada.');
+            } catch (err) {
+              showToast(`No se pudo eliminar: ${err.message}`, 'error');
+            }
           }
           return;
         }
@@ -3503,6 +3819,7 @@
           const r = state.recipes.find(x => x.id === ui.cookingSession.recipeId);
           if (r) {
             r.estado = 'hecha';
+            recordPersonalPlan(r);
             saveState();
             showToast('¡Buen provecho! Receta marcada como hecha.', 'success');
           }
@@ -3675,6 +3992,7 @@
             if (r.fecha_planificada && r.estado === 'por_probar') {
               r.estado = 'este_mes';
             }
+            recordPersonalPlan(r);
             saveState();
             renderApp();
             showToast('Fecha planificada actualizada.');
@@ -3736,23 +4054,20 @@
         }
       });
 
-      // Initial render
+      // Initial render + live shared VPS sync
       renderApp();
-
-      // Handle incoming iOS Share Sheet / Shortcut URL (?importar=https://...)
-      (function handleIncomingShareParams() {
+      detectServerAndSync().then(() => {
+        // Handle incoming iOS Share Sheet / Shortcut URL (?importar=https://...) after server detection
         try {
           const params = new URLSearchParams(window.location.search);
           const rawImport = (params.get('importar') || params.get('url') || '').trim();
           const rawText = (params.get('texto') || '').trim();
           if (!rawImport && !rawText) return;
 
-          // Clean query string so refreshing later does not re-trigger import
           if (window.history && window.history.replaceState) {
             window.history.replaceState({}, document.title, window.location.pathname + window.location.hash);
           }
 
-          // Extract first http(s) URL if iOS Share Sheet sent mixed text + URL
           const urlMatch = rawImport.match(/https?:\/\/[^\s"'<>]+/i) || rawText.match(/https?:\/\/[^\s"'<>]+/i);
           const extractedUrl = urlMatch ? urlMatch[0] : (/^https?:\/\//i.test(rawImport) ? rawImport : '');
           const leftoverText = [
@@ -3774,7 +4089,8 @@
             textInput.value = leftoverText;
           }
 
-          if (state.n8nConfig.webhookUrl && form && (extractedUrl || leftoverText.length >= 20)) {
+          const hasWebhook = Boolean((server.connected && server.n8nConfigured) || state.n8nConfig.webhookUrl);
+          if (hasWebhook && form && (extractedUrl || leftoverText.length >= 20)) {
             setTimeout(() => {
               form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
             }, 180);
@@ -3782,7 +4098,13 @@
         } catch (err) {
           console.error('Error procesando ?importar=:', err);
         }
-      })();
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible' && server.connected) {
+          detectServerAndSync(true);
+        }
+      });
     })();
   </script>
 </body>

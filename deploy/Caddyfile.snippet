@@ -1,0 +1,5 @@
+# Añadir al final de /etc/caddy/Caddyfile
+recetas.apetitop.com {
+    encode zstd gzip
+    reverse_proxy 127.0.0.1:4100
+}

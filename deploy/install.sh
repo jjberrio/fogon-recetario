@@ -36,11 +36,16 @@ sed "s|^ExecStart=/usr/bin/node |ExecStart=${NODE_BIN} |" "$APP_DIR/deploy/fogon
 sudo cp "$TMP_UNIT" "/etc/systemd/system/${SERVICE_NAME}.service"
 rm -f "$TMP_UNIT"
 sudo systemctl daemon-reload
-sudo systemctl enable --now "$SERVICE_NAME"
+sudo systemctl enable "$SERVICE_NAME"
+sudo systemctl restart "$SERVICE_NAME"
 
 echo "==> 4. Verificando respuesta local en 127.0.0.1:4100..."
-sleep 1
-HEALTH="$(curl -fsS http://127.0.0.1:4100/api/health)"
+sleep 2
+if ! HEALTH="$(curl -fsS http://127.0.0.1:4100/api/health)"; then
+  echo "ERROR: Fogón no respondió en 127.0.0.1:4100. Últimos logs:" >&2
+  sudo journalctl -u "$SERVICE_NAME" -n 20 --no-pager >&2
+  exit 1
+fi
 echo "    Health: $HEALTH"
 
 echo "==> 5. Configurando Caddy para ${DOMAIN}..."

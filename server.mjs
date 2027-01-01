@@ -669,17 +669,6 @@ function normalizeUnitServer(qty, rawUnit) {
   return { cantidad: Math.round(n * 100) / 100, unidad: 'ud' };
 }
 
-function normalizeStoreCategoryServer(raw) {
-  const s = String(raw || '').toLowerCase();
-  if (s.includes('frut') || s.includes('verdur')) return 'Frutería/Verdulería';
-  if (s.includes('carn') || s.includes('charcut') || s.includes('casquer') || s.includes('poller')) return 'Carnicería';
-  if (s.includes('pesc') || s.includes('marisc')) return 'Pescadería';
-  if (s.includes('pan') || s.includes('boller')) return 'Panadería';
-  if (s.includes('espec') || s.includes('despensa') || s.includes('condim')) return 'Especias/Despensa';
-  if (s.includes('especiali') || s.includes('online') || s.includes('asiát') || s.includes('asiat')) return 'Especializada/Online';
-  return 'Súper general';
-}
-
 function normalizeDifficultyServer(raw) {
   const s = String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   if (s.includes('dificil') || s.includes('alta')) return 'Difícil';
@@ -701,8 +690,7 @@ async function normalizeExtractedRecipeOnServer(raw, { url, addedBy }) {
         nombre: String(ing.nombre).trim(),
         cantidad: norm.cantidad,
         unidad: norm.unidad,
-        nota: String(ing.nota || '').trim(),
-        tienda_categoria: normalizeStoreCategoryServer(ing.tienda_categoria)
+        nota: String(ing.nota || '').trim()
       };
     })
     .filter(Boolean);

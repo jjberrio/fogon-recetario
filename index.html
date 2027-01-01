@@ -1448,13 +1448,11 @@
           mise_en_place: Array.isArray(r.mise_en_place) ? r.mise_en_place.map(m => String(m).trim()).filter(Boolean) : [],
           ingredientes: rawIngredients.map(ing => {
             const norm = normalizeMetricUnit(ing.cantidad, ing.unidad);
-            const cat = STORE_CATEGORIES.includes(ing.tienda_categoria) ? ing.tienda_categoria : 'Súper general';
             return {
               nombre: (ing.nombre || '').trim(),
               cantidad: norm.cantidad,
               unidad: norm.unidad,
-              nota: (ing.nota || '').trim(),
-              tienda_categoria: cat
+              nota: (ing.nota || '').trim()
             };
           }).filter(ing => ing.nombre),
           pasos: rawSteps.map((p, i) => ({
@@ -2522,7 +2520,6 @@
                             ${inPantry ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-olive-50 text-olive-700 border border-olive-100">En despensa</span>` : ''}
                           </div>
                           ${ing.nota ? `<p class="text-xs text-ink-muted mt-0.5">${escapeHtml(ing.nota)}</p>` : ''}
-                          <span class="inline-block text-[11px] text-ink-subtle mt-1">${escapeHtml(ing.tienda_categoria)}</span>
                         </div>
                         <span class="shrink-0 text-sm font-bold text-terracotta-700 bg-terracotta-50 px-2.5 py-1 rounded-xl tabular-nums">
                           ${escapeHtml(formatQty(scaled.cantidad, scaled.unidad))}
@@ -3538,8 +3535,8 @@
           estado: 'por_probar',
           mise_en_place: ['Rallar el parmesano y la piel del limón antes de cocer la pasta.'],
           ingredientes: [
-            { nombre: 'Espaguetis', cantidad: 200, unidad: 'g', nota: '', tienda_categoria: 'Súper general' },
-            { nombre: 'Limón', cantidad: 1, unidad: 'ud', nota: 'ralladura y zumo', tienda_categoria: 'Frutería/Verdulería' }
+            { nombre: 'Espaguetis', cantidad: 200, unidad: 'g', nota: '' },
+            { nombre: 'Limón', cantidad: 1, unidad: 'ud', nota: 'ralladura y zumo' }
           ],
           pasos: [
             { orden: 1, instruccion: 'Cuece la pasta al dente reservando 80 ml de agua de cocción.', tiempo_min: 9 }
@@ -3712,20 +3709,17 @@
         const ingList = document.getElementById('form-ingredients-list');
         const stepList = document.getElementById('form-steps-list');
 
-        function appendIngRow(ing = { nombre: '', cantidad: '', unidad: 'g', nota: '', tienda_categoria: 'Súper general' }) {
+        function appendIngRow(ing = { nombre: '', cantidad: '', unidad: 'g', nota: '' }) {
           const row = document.createElement('div');
           row.className = 'ing-row p-3 rounded-2xl bg-canvas border border-hairline grid grid-cols-12 gap-2 items-center';
           row.innerHTML = `
-            <input type="text" data-f="nombre" placeholder="Nombre" value="${escapeHtml(ing.nombre)}" class="col-span-12 sm:col-span-4 px-2.5 py-2 rounded-xl bg-surface border border-hairline text-xs text-ink" />
-            <input type="number" step="any" min="0" data-f="cantidad" placeholder="Cant." value="${ing.cantidad !== '' ? ing.cantidad : ''}" class="col-span-4 sm:col-span-2 px-2.5 py-2 rounded-xl bg-surface border border-hairline text-xs text-ink tabular-nums" />
-            <select data-f="unidad" class="col-span-4 sm:col-span-2 px-2 py-2 rounded-xl bg-surface border border-hairline text-xs text-ink">
+            <input type="text" data-f="nombre" placeholder="Nombre" value="${escapeHtml(ing.nombre)}" class="col-span-12 sm:col-span-5 px-2.5 py-2 rounded-xl bg-surface border border-hairline text-xs text-ink" />
+            <input type="number" step="any" min="0" data-f="cantidad" placeholder="Cant." value="${ing.cantidad !== '' ? ing.cantidad : ''}" class="col-span-5 sm:col-span-3 px-2.5 py-2 rounded-xl bg-surface border border-hairline text-xs text-ink tabular-nums" />
+            <select data-f="unidad" class="col-span-5 sm:col-span-3 px-2 py-2 rounded-xl bg-surface border border-hairline text-xs text-ink">
               ${['g', 'ml', 'ud'].map(u => `<option value="${u}" ${ing.unidad === u ? 'selected' : ''}>${u}</option>`).join('')}
             </select>
-            <select data-f="tienda_categoria" class="col-span-4 sm:col-span-3 px-2 py-2 rounded-xl bg-surface border border-hairline text-xs text-ink">
-              ${STORE_CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${ing.tienda_categoria === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
-            </select>
-            <input type="text" data-f="nota" placeholder="Nota (ej. picado fino)" value="${escapeHtml(ing.nota || '')}" class="col-span-10 sm:col-span-11 px-2.5 py-1.5 rounded-xl bg-surface border border-hairline text-xs text-ink" />
             <button type="button" class="remove-row-btn col-span-2 sm:col-span-1 h-8 rounded-lg hover:bg-red-50 text-ink-subtle hover:text-red-600 text-base">&times;</button>
+            <input type="text" data-f="nota" placeholder="Nota (ej. picado fino)" value="${escapeHtml(ing.nota || '')}" class="col-span-12 px-2.5 py-1.5 rounded-xl bg-surface border border-hairline text-xs text-ink" />
           `;
           row.querySelector('.remove-row-btn').addEventListener('click', () => row.remove());
           ingList.appendChild(row);
@@ -3746,7 +3740,7 @@
           stepList.appendChild(row);
         }
 
-        (r.ingredientes.length ? r.ingredientes : [{ nombre: '', cantidad: 100, unidad: 'g', nota: '', tienda_categoria: 'Frutería/Verdulería' }]).forEach(appendIngRow);
+        (r.ingredientes.length ? r.ingredientes : [{ nombre: '', cantidad: 100, unidad: 'g', nota: '' }]).forEach(appendIngRow);
         (r.pasos.length ? r.pasos : [{ instruccion: '', tiempo_min: 5 }]).forEach(appendStepRow);
 
         document.getElementById('add-ing-row-btn').addEventListener('click', () => appendIngRow());
@@ -3790,8 +3784,7 @@
             nombre: row.querySelector('[data-f="nombre"]').value.trim(),
             cantidad: Number(row.querySelector('[data-f="cantidad"]').value) || 0,
             unidad: row.querySelector('[data-f="unidad"]').value,
-            nota: row.querySelector('[data-f="nota"]').value.trim(),
-            tienda_categoria: row.querySelector('[data-f="tienda_categoria"]').value
+            nota: row.querySelector('[data-f="nota"]').value.trim()
           })).filter(i => i.nombre);
 
           const pasos = Array.from(stepList.querySelectorAll('.step-row')).map((row, idx) => ({
@@ -3966,7 +3959,7 @@
   "etiquetas": ["string"],
   "estado": "por_probar",
   "mise_en_place": ["string"],
-  "ingredientes": [{ "nombre": "", "cantidad": 500, "unidad": "g", "nota": "", "tienda_categoria": "Frutería/Verdulería" }],
+  "ingredientes": [{ "nombre": "", "cantidad": 500, "unidad": "g", "nota": "" }],
   "pasos": [{ "orden": 1, "instruccion": "", "tiempo_min": 8 }]
 }`;
 

@@ -68,7 +68,29 @@ db.exec(`
     value TEXT NOT NULL
   );
 
+  CREATE TABLE IF NOT EXISTS import_jobs (
+    id TEXT PRIMARY KEY,
+    url TEXT NOT NULL,
+    texto_opcional TEXT NOT NULL DEFAULT '',
+    added_by TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL,
+    recipe_id TEXT NOT NULL DEFAULT '',
+    recipe_title TEXT NOT NULL DEFAULT '',
+    error_message TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
   CREATE INDEX IF NOT EXISTS idx_recipes_created ON recipes(created_at DESC);
+  CREATE INDEX IF NOT EXISTS idx_jobs_created ON import_jobs(created_at DESC);
+`);
+
+// Mark any interrupted jobs from before a server restart as retryable errors
+db.exec(`
+  UPDATE import_jobs
+  SET status = 'error',
+      error_message = 'El servidor se reinició durante la importación. Pulsa Reintentar.'
+  WHERE status = 'processing';
 `);
 
 const stmtList = db.prepare('SELECT data FROM recipes ORDER BY created_at DESC');
@@ -88,6 +110,19 @@ const stmtSetMeta = db.prepare(`
   INSERT INTO meta (key, value) VALUES (?, ?)
   ON CONFLICT(key) DO UPDATE SET value = excluded.value
 `);
+
+const stmtListJobs = db.prepare('SELECT * FROM import_jobs ORDER BY created_at DESC LIMIT 12');
+const stmtGetJob = db.prepare('SELECT * FROM import_jobs WHERE id = ?');
+const stmtInsertJob = db.prepare(`
+  INSERT INTO import_jobs (id, url, texto_opcional, added_by, status, recipe_id, recipe_title, error_message, created_at, updated_at)
+  VALUES (?, ?, ?, ?, ?, '', '', '', ?, ?)
+`);
+const stmtUpdateJob = db.prepare(`
+  UPDATE import_jobs
+  SET status = ?, recipe_id = ?, recipe_title = ?, error_message = ?, updated_at = ?
+  WHERE id = ?
+`);
+const stmtDeleteJob = db.prepare('DELETE FROM import_jobs WHERE id = ?');
 
 function isSeeded() {
   return stmtGetMeta.get('seeded')?.value === '1';
@@ -543,12 +578,258 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Background fire-and-forget import jobs (survives closing mobile browser / iPhone lock!)
+    if (pathname === '/api/import-jobs') {
+      if (method === 'GET') {
+        const jobs = stmtListJobs.all();
+        sendJson(res, 200, { jobs });
+        return;
+      }
+      if (method === 'POST') {
+        if (!checkPin(req, res)) return;
+        if (!N8N_WEBHOOK_URL) {
+          sendJson(res, 503, { error: 'n8n_unconfigured', message: 'Falta N8N_WEBHOOK_URL en el servidor.' });
+          return;
+        }
+        const body = await readJsonBody(req);
+        const url = String(body.url || '').trim();
+        const texto = String(body.texto_opcional || '').trim();
+        const addedBy = String(body.anadida_por || '').trim();
+        if (!url && texto.length < 15) {
+          sendJson(res, 400, { error: 'validation_error', message: 'Indica una URL válida o pega el texto de la receta.' });
+          return;
+        }
+        const now = new Date().toISOString();
+        const job = {
+          id: `job-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+          url,
+          texto_opcional: texto,
+          added_by: addedBy,
+          status: 'processing',
+          recipe_id: '',
+          recipe_title: '',
+          error_message: '',
+          created_at: now,
+          updated_at: now
+        };
+        stmtInsertJob.run(job.id, job.url, job.texto_opcional, job.added_by, job.status, job.created_at, job.updated_at);
+        // Kick off asynchronously WITHOUT awaiting so mobile/iPhone gets instant 202 response!
+        runBackgroundImportJob(job).catch(() => {});
+        sendJson(res, 202, { job });
+        return;
+      }
+    }
+
+    const jobRetryMatch = pathname.match(/^\/api\/import-jobs\/([^/]+)\/retry$/);
+    if (jobRetryMatch && method === 'POST') {
+      if (!checkPin(req, res)) return;
+      const id = decodeURIComponent(jobRetryMatch[1]);
+      const job = stmtGetJob.get(id);
+      if (!job) {
+        sendJson(res, 404, { error: 'not_found' });
+        return;
+      }
+      const now = new Date().toISOString();
+      stmtUpdateJob.run('processing', '', '', '', now, id);
+      const updated = { ...job, status: 'processing', recipe_id: '', recipe_title: '', error_message: '', updated_at: now };
+      runBackgroundImportJob(updated).catch(() => {});
+      sendJson(res, 202, { job: updated });
+      return;
+    }
+
+    const jobMatch = pathname.match(/^\/api\/import-jobs\/([^/]+)$/);
+    if (jobMatch && method === 'DELETE') {
+      if (!checkPin(req, res)) return;
+      const id = decodeURIComponent(jobMatch[1]);
+      stmtDeleteJob.run(id);
+      sendJson(res, 200, { ok: true, id });
+      return;
+    }
+
     sendJson(res, 404, { error: 'not_found' });
   } catch (err) {
     const code = err.statusCode || 500;
     sendJson(res, code, { error: 'server_error', message: err.message || 'Error interno' });
   }
 });
+
+function normalizeUnitServer(qty, rawUnit) {
+  let n = Number(qty);
+  if (!Number.isFinite(n) || n < 0) n = 0;
+  const u = String(rawUnit || 'ud').trim().toLowerCase();
+  if (u === 'kg' || u === 'kilo' || u === 'kilos' || u === 'kilogramo' || u === 'kilogramos') return { cantidad: Math.round(n * 1000 * 10) / 10, unidad: 'g' };
+  if (u === 'g' || u === 'gr' || u === 'gramo' || u === 'gramos') return { cantidad: Math.round(n * 10) / 10, unidad: 'g' };
+  if (u === 'l' || u === 'lt' || u === 'litro' || u === 'litros') return { cantidad: Math.round(n * 1000 * 10) / 10, unidad: 'ml' };
+  if (u === 'dl') return { cantidad: Math.round(n * 100 * 10) / 10, unidad: 'ml' };
+  if (u === 'cl') return { cantidad: Math.round(n * 10 * 10) / 10, unidad: 'ml' };
+  if (u === 'ml' || u === 'mililitro' || u === 'mililitros') return { cantidad: Math.round(n * 10) / 10, unidad: 'ml' };
+  if (u.startsWith('cucharada') || u === 'cda' || u === 'cdas' || u === 'tbsp') return { cantidad: Math.round(n * 15 * 10) / 10, unidad: 'ml' };
+  if (u.startsWith('cucharadita') || u === 'cdta' || u === 'cdtas' || u === 'tsp') return { cantidad: Math.round(n * 5 * 10) / 10, unidad: 'ml' };
+  if (u.startsWith('taza') || u === 'cup' || u === 'cups') return { cantidad: Math.round(n * 240 * 10) / 10, unidad: 'ml' };
+  return { cantidad: Math.round(n * 100) / 100, unidad: 'ud' };
+}
+
+function normalizeStoreCategoryServer(raw) {
+  const s = String(raw || '').toLowerCase();
+  if (s.includes('frut') || s.includes('verdur')) return 'Frutería/Verdulería';
+  if (s.includes('carn') || s.includes('charcut') || s.includes('casquer') || s.includes('poller')) return 'Carnicería';
+  if (s.includes('pesc') || s.includes('marisc')) return 'Pescadería';
+  if (s.includes('pan') || s.includes('boller')) return 'Panadería';
+  if (s.includes('espec') || s.includes('despensa') || s.includes('condim')) return 'Especias/Despensa';
+  if (s.includes('especiali') || s.includes('online') || s.includes('asiát') || s.includes('asiat')) return 'Especializada/Online';
+  return 'Súper general';
+}
+
+function normalizeDifficultyServer(raw) {
+  const s = String(raw || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  if (s.includes('dificil') || s.includes('alta')) return 'Difícil';
+  if (s.includes('media') || s.includes('intermed')) return 'Media';
+  return 'Fácil';
+}
+
+async function normalizeExtractedRecipeOnServer(raw, { url, addedBy }) {
+  const now = new Date().toISOString();
+  const racionesBase = Math.max(1, Math.round(Number(raw.raciones_base) || 4));
+  const tiempoTotal = Math.max(1, Math.round(Number(raw.tiempo_total_min) || 30));
+  const coverUrl = await cacheRemoteImage(String(raw.imagen_url || '').trim());
+
+  const ingredientes = (Array.isArray(raw.ingredientes) ? raw.ingredientes : [])
+    .map(ing => {
+      if (!ing || !ing.nombre) return null;
+      const norm = normalizeUnitServer(ing.cantidad, ing.unidad);
+      return {
+        nombre: String(ing.nombre).trim(),
+        cantidad: norm.cantidad,
+        unidad: norm.unidad,
+        nota: String(ing.nota || '').trim(),
+        tienda_categoria: normalizeStoreCategoryServer(ing.tienda_categoria)
+      };
+    })
+    .filter(Boolean);
+
+  const pasos = (Array.isArray(raw.pasos) ? raw.pasos : [])
+    .map((p, idx) => {
+      if (!p || !p.instruccion) return null;
+      return {
+        orden: Math.max(1, Math.round(Number(p.orden) || (idx + 1))),
+        instruccion: String(p.instruccion).trim(),
+        tiempo_min: Math.max(0, Math.round(Number(p.tiempo_min) || 0))
+      };
+    })
+    .filter(Boolean)
+    .sort((a, b) => a.orden - b.orden);
+
+  let tm5 = null;
+  if (raw.thermomix_tm5 && typeof raw.thermomix_tm5 === 'object') {
+    const tSteps = (Array.isArray(raw.thermomix_tm5.pasos) ? raw.thermomix_tm5.pasos : [])
+      .map((p, idx) => {
+        if (!p || !p.instruccion) return null;
+        return {
+          orden: Math.max(1, Math.round(Number(p.orden) || (idx + 1))),
+          instruccion: String(p.instruccion).trim(),
+          tiempo: String(p.tiempo || '').trim(),
+          tiempo_min: Math.max(0, Math.round(Number(p.tiempo_min) || 0)),
+          temperatura: String(p.temperatura || '').trim(),
+          velocidad: String(p.velocidad || '').trim(),
+          giro_inverso: Boolean(p.giro_inverso),
+          accesorio: String(p.accesorio || '').trim()
+        };
+      })
+      .filter(Boolean);
+    tm5 = {
+      compatible: raw.thermomix_tm5.compatible !== false && tSteps.length > 0,
+      notas: String(raw.thermomix_tm5.notas || '').trim(),
+      capacidad_max_raciones: Math.max(1, Math.round(Number(raw.thermomix_tm5.capacidad_max_raciones) || racionesBase)),
+      pasos: tSteps
+    };
+  }
+
+  return {
+    id: `rec-${Date.now().toString(36)}-${crypto.randomBytes(3).toString('hex')}`,
+    titulo: String(raw.titulo || 'Receta importada').trim(),
+    url_origen: String(raw.url_origen || url || '').trim(),
+    autor: String(raw.autor || '').trim(),
+    imagen_url: coverUrl,
+    raciones_base: racionesBase,
+    tiempo_total_min: tiempoTotal,
+    dificultad: normalizeDifficultyServer(raw.dificultad),
+    etiquetas: Array.isArray(raw.etiquetas) ? raw.etiquetas.map(t => String(t || '').trim()).filter(Boolean).slice(0, 10) : [],
+    estado: 'por_probar',
+    raciones_planificadas: racionesBase,
+    fecha_planificada: '',
+    mise_en_place: Array.isArray(raw.mise_en_place) ? raw.mise_en_place.map(m => String(m || '').trim()).filter(Boolean) : [],
+    ingredientes,
+    pasos,
+    thermomix_tm5: tm5,
+    anadida_por: String(addedBy || '').trim(),
+    created_at: now,
+    updated_at: now
+  };
+}
+
+function detectPlatformServer(url) {
+  const u = (url || '').toLowerCase();
+  if (u.includes('instagram.com') || u.includes('instagr.am')) return 'instagram';
+  if (u.includes('youtube.com') || u.includes('youtu.be')) return 'youtube';
+  return 'web';
+}
+
+async function callN8nExtractWithRetry(payload) {
+  let lastErr = null;
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 110000);
+    try {
+      const upstream = await fetch(N8N_WEBHOOK_URL, {
+        method: 'POST',
+        headers: buildN8nHeaders(),
+        body: JSON.stringify(payload),
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+      const text = await upstream.text();
+      let data = {};
+      try { data = JSON.parse(text); } catch { data = { message: text.slice(0, 300) || `HTTP ${upstream.status}` }; }
+      if (upstream.ok) return data;
+      lastErr = new Error(data.message || data.error || `Error de n8n (HTTP ${upstream.status})`);
+      // Retry once on transient 5xx schema/model hiccups, never on 400/422 validation errors
+      if (upstream.status < 500 || attempt === 2) throw lastErr;
+      await new Promise(r => setTimeout(r, 1500));
+    } catch (err) {
+      clearTimeout(timer);
+      lastErr = err;
+      if (attempt === 2) throw lastErr;
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  }
+  throw lastErr || new Error('Error extrayendo receta.');
+}
+
+async function runBackgroundImportJob(job) {
+  try {
+    const data = await callN8nExtractWithRetry({
+      url: job.url,
+      texto_opcional: job.texto_opcional,
+      plataforma: detectPlatformServer(job.url),
+      idioma: 'es',
+      sistema_metrico: true,
+      thermomix_modelo: 'TM5'
+    });
+    const candidate = Array.isArray(data) ? data[0] : (data.receta || data.recipe || data.data || data);
+    if (!candidate || !candidate.titulo) {
+      throw new Error('n8n no devolvió una receta válida (falta el título).');
+    }
+    const saved = await normalizeExtractedRecipeOnServer(candidate, { url: job.url, addedBy: job.added_by });
+    stmtUpsert.run(saved.id, JSON.stringify(saved), saved.created_at, saved.updated_at);
+    markSeeded();
+    stmtUpdateJob.run('done', saved.id, saved.titulo, '', new Date().toISOString(), job.id);
+    console.log(`[import-job ${job.id}] Guardada automáticamente: "${saved.titulo}" (${saved.id})`);
+  } catch (err) {
+    const msg = String(err?.message || 'Error extrayendo la receta.');
+    stmtUpdateJob.run('error', '', '', msg.slice(0, 400), new Date().toISOString(), job.id);
+    console.error(`[import-job ${job.id}] Error: ${msg}`);
+  }
+}
 
 server.listen(PORT, HOST, () => {
   console.log(`Fogón VPS escuchando en http://${HOST}:${PORT} (DB: ${DB_PATH})`);

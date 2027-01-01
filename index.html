@@ -225,6 +225,9 @@
     <div id="global-timers-list" class="max-w-5xl mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto no-scrollbar"></div>
   </div>
 
+  <!-- Background Server Import Jobs Status Bar -->
+  <div id="import-jobs-bar" class="hidden max-w-5xl mx-auto px-4 sm:px-6 pt-3 space-y-2"></div>
+
   <!-- ==================== MAIN CONTENT ==================== -->
   <main id="app-main" class="max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-10">
     <!-- Rendered dynamically by JS -->
@@ -1024,9 +1027,167 @@
           state.recipes = applyPersonalPlans(shared);
           saveState();
           renderApp();
+          pollImportJobs();
         } catch {
           // Offline or static host (GitHub Pages / local file) -> stay in localStorage mode cleanly
         }
+      }
+
+      let importPollTimer = null;
+      let importJobsCache = [];
+
+      function renderImportJobsBar() {
+        const bar = document.getElementById('import-jobs-bar');
+        if (!bar) return;
+        const visible = importJobsCache.filter(j => j && (j.status === 'processing' || j.status === 'done' || j.status === 'error')).slice(0, 4);
+        if (!visible.length) {
+          bar.classList.add('hidden');
+          bar.innerHTML = '';
+          return;
+        }
+        bar.classList.remove('hidden');
+        bar.innerHTML = visible.map(job => {
+          const shortUrl = (job.url || '').replace(/^https?:\/\/(www\.)?/i, '').slice(0, 52);
+          if (job.status === 'processing') {
+            return `
+              <div class="rounded-2xl bg-surface border border-hairline shadow-soft px-4 py-3 flex items-center justify-between gap-3 animate-fade-up">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-5 h-5 rounded-full border-2 border-terracotta-500 border-t-transparent animate-spin shrink-0"></span>
+                  <div class="min-w-0">
+                    <p class="text-xs sm:text-sm font-semibold text-ink">Importando receta en el servidor… Puedes salir o cerrar la app; se guardará sola.</p>
+                    ${shortUrl ? `<p class="text-[11px] text-ink-subtle truncate">${escapeHtml(shortUrl)}</p>` : ''}
+                  </div>
+                </div>
+              </div>
+            `;
+          }
+          if (job.status === 'done') {
+            return `
+              <div class="rounded-2xl bg-olive-50 border border-olive-100 shadow-soft px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 animate-fade-up">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-6 h-6 rounded-full bg-olive-600 text-white flex items-center justify-center shrink-0 text-xs font-bold">&#10003;</span>
+                  <div class="min-w-0">
+                    <p class="text-xs sm:text-sm font-semibold text-olive-700 truncate">Guardada automáticamente: ${escapeHtml(job.recipe_title || 'Receta nueva')}</p>
+                    <p class="text-[11px] text-olive-700/80">Ya está en el recetario compartido. Puedes verla o editarla cuando quieras.</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  ${job.recipe_id ? `
+                    <button data-open-recipe="${escapeHtml(job.recipe_id)}" type="button" class="px-3 py-1.5 rounded-xl bg-olive-600 hover:bg-olive-700 text-white text-xs font-semibold transition">Ver</button>
+                    <button data-edit-recipe="${escapeHtml(job.recipe_id)}" type="button" class="px-3 py-1.5 rounded-xl bg-white hover:bg-sand border border-olive-100 text-ink text-xs font-semibold transition">Editar</button>
+                  ` : ''}
+                  <button data-dismiss-job="${escapeHtml(job.id)}" type="button" aria-label="Cerrar aviso" class="w-7 h-7 rounded-xl hover:bg-olive-100 text-olive-700 flex items-center justify-center">&times;</button>
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <div class="rounded-2xl bg-red-50 border border-red-200 shadow-soft px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 animate-fade-up">
+              <div class="min-w-0">
+                <p class="text-xs sm:text-sm font-semibold text-red-800">No se pudo importar${shortUrl ? `: ${escapeHtml(shortUrl)}` : ''}</p>
+                <p class="text-[11px] text-red-700 truncate">${escapeHtml(job.error_message || 'Error procesando la URL')}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button data-retry-job="${escapeHtml(job.id)}" type="button" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition">Reintentar</button>
+                <button data-dismiss-job="${escapeHtml(job.id)}" type="button" aria-label="Cerrar error" class="w-7 h-7 rounded-xl hover:bg-red-100 text-red-700 flex items-center justify-center">&times;</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      async function pollImportJobs() {
+        if (!server.connected) return;
+        try {
+          const prevProcessing = new Set(importJobsCache.filter(j => j.status === 'processing').map(j => j.id));
+          const res = await fetch('/api/import-jobs', { cache: 'no-store' });
+          if (!res.ok) return;
+          const data = await res.json();
+          const jobs = Array.isArray(data.jobs) ? data.jobs : [];
+          importJobsCache = jobs;
+          renderImportJobsBar();
+
+          // Check if any job just finished or saved a recipe we don't have in local state yet
+          const existingIds = new Set(state.recipes.map(r => r.id));
+          const newlyCompleted = jobs.filter(j => j.status === 'done' && (prevProcessing.has(j.id) || (j.recipe_id && !existingIds.has(j.recipe_id))));
+          if (newlyCompleted.length) {
+            const listRes = await fetch('/api/recipes', { cache: 'no-store' });
+            if (listRes.ok) {
+              const listData = await listRes.json();
+              const shared = Array.isArray(listData.recipes) ? listData.recipes : [];
+              state.recipes = applyPersonalPlans(shared);
+              saveState();
+              renderApp();
+            }
+            if (prevProcessing.size > 0) {
+              showToast(`¡Receta guardada automáticamente: "${newlyCompleted[0].recipe_title}"!`, 'success');
+            }
+          }
+
+          const hasProcessing = jobs.some(j => j.status === 'processing');
+          if (hasProcessing && !importPollTimer) {
+            importPollTimer = setInterval(pollImportJobs, 3000);
+          } else if (!hasProcessing && importPollTimer) {
+            clearInterval(importPollTimer);
+            importPollTimer = null;
+          }
+        } catch {}
+      }
+
+      async function enqueueBackgroundImport({ url, textoOpcional = '' }) {
+        const res = await fetch('/api/import-jobs', {
+          method: 'POST',
+          headers: getServerHeaders(),
+          body: JSON.stringify({
+            url,
+            texto_opcional: textoOpcional,
+            anadida_por: getActiveProfile().nombre || state.userProfile.nombre || ''
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.status === 401 && data.error === 'pin_required') {
+          const pin = prompt('Introduce el código familiar para importar recetas:');
+          if (pin) {
+            state.userProfile.pin = pin.trim();
+            saveState();
+            return enqueueBackgroundImport({ url, textoOpcional });
+          }
+          throw new Error('Se requiere el código familiar.');
+        }
+        if (!res.ok) throw new Error(data.message || `Error servidor (HTTP ${res.status})`);
+        if (data.job) {
+          importJobsCache = [data.job, ...importJobsCache.filter(j => j.id !== data.job.id)];
+          renderImportJobsBar();
+        }
+        if (!importPollTimer) {
+          importPollTimer = setInterval(pollImportJobs, 3000);
+        }
+        return data.job;
+      }
+
+      async function retryImportJob(jobId) {
+        const res = await fetch(`/api/import-jobs/${encodeURIComponent(jobId)}/retry`, {
+          method: 'POST',
+          headers: getServerHeaders()
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          showToast(`No se pudo reintentar: ${data.message || `HTTP ${res.status}`}`, 'error');
+          return;
+        }
+        showToast('Reintentando importación en el servidor…');
+        pollImportJobs();
+      }
+
+      async function dismissImportJob(jobId) {
+        importJobsCache = importJobsCache.filter(j => j.id !== jobId);
+        renderImportJobsBar();
+        try {
+          await fetch(`/api/import-jobs/${encodeURIComponent(jobId)}`, {
+            method: 'DELETE',
+            headers: getServerHeaders()
+          });
+        } catch {}
       }
 
       async function syncSaveRecipeToServer(recipe, isEdit = false) {
@@ -3254,7 +3415,7 @@
                   class="flex-1 py-3 px-4 rounded-2xl text-sm font-semibold transition flex items-center justify-center gap-2 ${
                     hasWebhook ? 'bg-terracotta-500 hover:bg-terracotta-600 text-white' : 'bg-sand text-ink-subtle cursor-not-allowed'
                   }">
-                  <span>Extraer con n8n</span>
+                  <span>${server.connected && server.n8nConfigured ? 'Importar y guardar automáticamente' : 'Extraer y guardar'}</span>
                 </button>
                 <button id="simulate-extract-btn" type="button"
                   class="py-3 px-4 rounded-2xl bg-sand hover:bg-hairline text-ink text-sm font-semibold transition">
@@ -3288,7 +3449,7 @@
 
         document.getElementById('simulate-extract-btn').addEventListener('click', () => {
           const url = urlInput.value.trim() || 'https://www.instagram.com/reel/demoBerenjenasMiso/';
-          const demo = normalizeRecipe({ ...DEMO_EXTRACTED_RECIPES[0], id: uid('rec'), url_origen: url, anadida_por: state.userProfile.nombre });
+          const demo = normalizeRecipe({ ...DEMO_EXTRACTED_RECIPES[0], id: uid('rec'), url_origen: url, anadida_por: getActiveProfile().nombre });
           showToast('Receta extraída (demo). Revísala y guarda.', 'success');
           onExtracted(demo);
         });
@@ -3308,7 +3469,25 @@
 
           const btn = document.getElementById('run-extract-btn');
           btn.disabled = true;
-          btn.innerHTML = '<span>Extrayendo con Gemini en n8n…</span>';
+
+          // Preferred path: VPS background fire-and-forget import + auto-save!
+          if (server.connected && server.n8nConfigured) {
+            btn.innerHTML = '<span>Enviando al servidor…</span>';
+            try {
+              await enqueueBackgroundImport({ url, textoOpcional });
+              closeModal();
+              showToast('Importando en segundo plano… Puedes salir de la app; se guardará automáticamente.', 'success');
+            } catch (err) {
+              statusBox.className = 'text-xs rounded-2xl p-3.5 bg-red-50 text-red-800 border border-red-200';
+              statusBox.innerHTML = `<strong>No se pudo iniciar la importación:</strong> ${escapeHtml(err.message)}`;
+              btn.disabled = false;
+              btn.innerHTML = '<span>Importar y guardar automáticamente</span>';
+            }
+            return;
+          }
+
+          // Fallback path (offline/static host without VPS): extract and auto-save directly
+          btn.innerHTML = '<span>Extrayendo y guardando…</span>';
           statusBox.className = 'text-xs rounded-2xl p-3.5 bg-sand text-ink-muted';
           statusBox.textContent = 'Procesando receta, foto y adaptación Thermomix TM5…';
 
@@ -3326,17 +3505,23 @@
             }
             const normalized = normalizeRecipe({
               ...candidate,
+              id: uid('rec'),
               url_origen: candidate.url_origen || url,
-              anadida_por: candidate.anadida_por || state.userProfile.nombre
+              anadida_por: candidate.anadida_por || getActiveProfile().nombre
             });
-            showToast('¡Receta extraída con éxito! Revísala antes de guardar.', 'success');
-            onExtracted(normalized);
+            const saved = await syncSaveRecipeToServer(normalized, false);
+            recordPersonalPlan(saved);
+            state.recipes = [saved, ...state.recipes];
+            saveState();
+            closeModal();
+            openRecipeDetail(saved.id);
+            showToast('¡Receta guardada automáticamente! Pulsa Editar si quieres modificar algo.', 'success');
           } catch (err) {
             statusBox.className = 'text-xs rounded-2xl p-3.5 bg-red-50 text-red-800 border border-red-200';
             statusBox.innerHTML = `<strong>No se pudo completar la extracción:</strong> ${escapeHtml(err.message)}`;
           } finally {
             btn.disabled = false;
-            btn.innerHTML = '<span>Extraer con n8n</span>';
+            btn.innerHTML = '<span>Extraer y guardar</span>';
           }
         });
       }
@@ -4592,6 +4777,16 @@
           return;
         }
 
+        // Background import jobs retry / dismiss
+        if (target.dataset.retryJob) {
+          retryImportJob(target.dataset.retryJob);
+          return;
+        }
+        if (target.dataset.dismissJob) {
+          dismissImportJob(target.dataset.dismissJob);
+          return;
+        }
+
         // Navigation buttons
         if (target.dataset.nav) {
           navigateTo(target.dataset.nav);
@@ -5301,7 +5496,7 @@
 
       // Initial render + live shared VPS sync
       renderApp();
-      detectServerAndSync().then(() => {
+      detectServerAndSync().then(async () => {
         // Handle incoming iOS Share Sheet / Shortcut URL (?importar=https://...) after server detection
         try {
           const params = new URLSearchParams(window.location.search);
@@ -5319,6 +5514,17 @@
             extractedUrl ? rawImport.replace(extractedUrl, '').trim() : rawImport,
             rawText
           ].filter(Boolean).join('\n').trim();
+
+          // On VPS: enqueue instantly in background (<100ms) so iPhone user can switch back to Instagram immediately!
+          if (server.connected && server.n8nConfigured && (extractedUrl || leftoverText.length >= 15)) {
+            try {
+              await enqueueBackgroundImport({ url: extractedUrl, textoOpcional: leftoverText });
+              showToast('Receta en cola en el servidor. Ya puedes salir o volver a Instagram; se guardará sola.', 'success');
+              return;
+            } catch (err) {
+              showToast(`No se pudo iniciar la importación: ${err.message}`, 'error');
+            }
+          }
 
           openAddOrEditModal(null, 'enlace');
 

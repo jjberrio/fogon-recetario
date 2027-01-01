@@ -195,12 +195,21 @@
       </nav>
 
       <!-- Global Actions -->
-      <div class="flex items-center gap-2">
-        <button id="open-add-modal-btn" type="button" class="inline-flex items-center gap-1.5 bg-terracotta-500 hover:bg-terracotta-600 active:scale-[0.98] text-white text-sm font-semibold px-3.5 py-2 rounded-xl shadow-sm transition-all">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-          <span>Añadir</span>
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button id="open-profile-switcher-btn" type="button" title="Cambiar perfil de usuario" aria-label="Cambiar perfil de usuario"
+          class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-2xl bg-surface border border-hairline hover:border-ink-subtle shadow-soft transition-all max-w-[148px] sm:max-w-[200px]">
+          <span id="header-profile-avatar" class="w-7 h-7 rounded-xl text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm" style="background:#C85535">J</span>
+          <div class="text-left min-w-0 leading-tight">
+            <span id="header-profile-name" class="block text-xs font-bold text-ink truncate">Elegir perfil</span>
+            <span id="header-profile-house" class="block text-[10px] text-ink-subtle truncate">Casa principal</span>
+          </div>
+          <svg class="w-3.5 h-3.5 text-ink-subtle shrink-0 hidden sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <button id="open-settings-btn" type="button" aria-label="Ajustes y webhook n8n" title="Ajustes y webhook n8n" class="w-10 h-10 rounded-xl bg-surface border border-hairline hover:bg-sand/70 text-ink-muted hover:text-ink flex items-center justify-center transition-colors">
+        <button id="open-add-modal-btn" type="button" class="inline-flex items-center gap-1.5 bg-terracotta-500 hover:bg-terracotta-600 active:scale-[0.98] text-white text-sm font-semibold px-3 sm:px-3.5 py-2 rounded-xl shadow-sm transition-all">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+          <span class="hidden sm:inline">Añadir</span>
+        </button>
+        <button id="open-settings-btn" type="button" aria-label="Ajustes" title="Ajustes" class="w-10 h-10 rounded-xl bg-surface border border-hairline hover:bg-sand/70 text-ink-muted hover:text-ink flex items-center justify-center transition-colors shrink-0">
           <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
@@ -208,6 +217,7 @@
         </button>
       </div>
     </div>
+    <div id="header-profile-accent" class="h-[3px] w-full transition-colors duration-300" style="background:#C85535"></div>
   </header>
 
   <!-- Floating Active Timers Bar (visible when any cooking timer is running) -->
@@ -606,17 +616,67 @@
          2. STATE MANAGEMENT & LOCALSTORAGE
       ===================================================================== */
       const DEFAULT_N8N_WEBHOOK_URL = 'https://n8n.apetitop.com/webhook/extraer-receta-fogon';
+      const ANY_SUPERMARKET = '__all__';
+      const PROFILE_COLORS = ['#C85535', '#496A42', '#2563EB', '#9333EA', '#D97706', '#0D9488', '#DB2777', '#334155'];
+
+      const DEFAULT_HOUSES = ['Casa principal'];
+      const DEFAULT_PROFILES = [
+        { id: 'prof-principal', nombre: 'Juanjo', color: '#C85535', casa: 'Casa principal' },
+        { id: 'prof-familia', nombre: 'Familia', color: '#496A42', casa: 'Casa principal' }
+      ];
+      const DEFAULT_SUPERMARKETS = [
+        { id: 'sup-mercadona', nombre: 'Mercadona', casa: 'Casa principal' },
+        { id: 'sup-lidl', nombre: 'Lidl', casa: 'Casa principal' },
+        { id: 'sup-carrefour', nombre: 'Carrefour', casa: 'Casa principal' },
+        { id: 'sup-mercado', nombre: 'Mercado / Barrio', casa: 'Casa principal' }
+      ];
+      const DEFAULT_PANTRY_LOCATIONS = [
+        { id: 'loc-frigo-cocina', nombre: 'Frigo cocina', casa: 'Casa principal' },
+        { id: 'loc-frigo-despensa', nombre: 'Frigo despensa', casa: 'Casa principal' },
+        { id: 'loc-despensa-secos', nombre: 'Despensa secos', casa: 'Casa principal' },
+        { id: 'loc-especias', nombre: 'Especias', casa: 'Casa principal' },
+        { id: 'loc-muebles-cocina', nombre: 'Muebles cocina', casa: 'Casa principal' },
+        { id: 'loc-congelador', nombre: 'Congelador', casa: 'Casa principal' }
+      ];
+
+      function inferDefaultLocation(nombre, categoria) {
+        const n = (nombre || '').toLowerCase();
+        const c = (categoria || '').toLowerCase();
+        if (/(comino|cúrcuma|curcuma|pimentón|pimenton|pimienta|orégano|oregano|canela|curry|sal|especia)/.test(n)) return 'Especias';
+        if (/(leche|yogur|queso|mantequilla|huevo|nata|pollo|carne|pescado|verdura|tomate|cebolla|ajo)/.test(n) || c.includes('carnic') || c.includes('pescad')) return 'Frigo cocina';
+        return 'Despensa secos';
+      }
+
+      function normalizePantryItem(p, defaultHouse = 'Casa principal') {
+        return {
+          id: p.id || uid('pan'),
+          nombre: String(p.nombre || '').trim(),
+          tiene: p.tiene !== false,
+          categoria: p.categoria || 'Especias/Despensa',
+          ubicacion: p.ubicacion || inferDefaultLocation(p.nombre, p.categoria),
+          casa: p.casa || defaultHouse,
+          nota: String(p.nota || '').trim()
+        };
+      }
 
       function getDefaultState() {
         return {
           recipes: structuredClone(SAMPLE_RECIPES),
           personalPlans: {},
-          pantry: structuredClone(SAMPLE_PANTRY),
+          planChecklist: {},        // { "recipeId::ingIdx": { status: 'comprar'|'despensa', supermarketId, location } }
+          pantry: SAMPLE_PANTRY.map(p => normalizePantryItem(p, 'Casa principal')),
           shoppingChecked: {},
           shoppingExtras: [],
           miseChecked: {},
+          customMise: {},           // { [recipeId]: [{ id, texto, cantidad }] }
+          profiles: structuredClone(DEFAULT_PROFILES),
+          activeProfileId: 'prof-principal',
+          profileData: {},          // { [profileId]: { personalPlans, planChecklist, pantry, shoppingChecked, shoppingExtras, miseChecked, customMise } }
+          houses: [...DEFAULT_HOUSES],
+          supermarkets: structuredClone(DEFAULT_SUPERMARKETS),
+          pantryLocations: structuredClone(DEFAULT_PANTRY_LOCATIONS),
           userProfile: {
-            nombre: '',
+            nombre: 'Juanjo',
             pin: ''
           },
           n8nConfig: {
@@ -625,9 +685,9 @@
             authHeaderValue: ''
           },
           uiPrefs: {
-            hidePantryInShopping: false,
-            shoppingGroupBy: 'tienda',
-            recipeView: 'galeria'
+            recipeView: 'galeria',  // galeria | tarjetas | lista
+            recipeSort: 'recientes', // recientes | nombre
+            selectedSupermarket: '' // '' (first house supermarket) or supermarketId
           }
         };
       }
@@ -636,7 +696,6 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) {
-            // Migrate custom recipes / webhook config if v2 or v1 existed
             const def = getDefaultState();
             const prevRaw = localStorage.getItem('fogon_recetario_v2') || localStorage.getItem('fogon_recetario_v1');
             if (prevRaw) {
@@ -662,14 +721,37 @@
           const def = getDefaultState();
           const mergedN8n = { ...def.n8nConfig, ...(parsed.n8nConfig || {}) };
           if (!mergedN8n.webhookUrl) mergedN8n.webhookUrl = DEFAULT_N8N_WEBHOOK_URL;
+          const houses = Array.isArray(parsed.houses) && parsed.houses.length ? parsed.houses : def.houses;
+          let profiles = Array.isArray(parsed.profiles) && parsed.profiles.length ? parsed.profiles : def.profiles;
+          // Migrate legacy userProfile.nombre into first profile if customized
+          if (!parsed.profiles && parsed.userProfile?.nombre && parsed.userProfile.nombre.trim()) {
+            profiles = [{ id: 'prof-principal', nombre: parsed.userProfile.nombre.trim(), color: '#C85535', casa: houses[0] }, ...def.profiles.slice(1)];
+          }
+          const activeProfileId = parsed.activeProfileId && profiles.some(p => p.id === parsed.activeProfileId)
+            ? parsed.activeProfileId
+            : profiles[0].id;
+          const activeProf = profiles.find(p => p.id === activeProfileId) || profiles[0];
+
           return {
             recipes: Array.isArray(parsed.recipes) ? parsed.recipes.map(normalizeRecipe) : def.recipes,
             personalPlans: parsed.personalPlans && typeof parsed.personalPlans === 'object' ? parsed.personalPlans : {},
-            pantry: Array.isArray(parsed.pantry) ? parsed.pantry : def.pantry,
+            planChecklist: parsed.planChecklist && typeof parsed.planChecklist === 'object' ? parsed.planChecklist : {},
+            pantry: Array.isArray(parsed.pantry) ? parsed.pantry.map(p => normalizePantryItem(p, houses[0])) : def.pantry,
             shoppingChecked: parsed.shoppingChecked && typeof parsed.shoppingChecked === 'object' ? parsed.shoppingChecked : {},
             shoppingExtras: Array.isArray(parsed.shoppingExtras) ? parsed.shoppingExtras : [],
             miseChecked: parsed.miseChecked && typeof parsed.miseChecked === 'object' ? parsed.miseChecked : {},
-            userProfile: { ...def.userProfile, ...(parsed.userProfile || {}) },
+            customMise: parsed.customMise && typeof parsed.customMise === 'object' ? parsed.customMise : {},
+            profiles,
+            activeProfileId,
+            profileData: parsed.profileData && typeof parsed.profileData === 'object' ? parsed.profileData : {},
+            houses,
+            supermarkets: Array.isArray(parsed.supermarkets) && parsed.supermarkets.length ? parsed.supermarkets : def.supermarkets,
+            pantryLocations: Array.isArray(parsed.pantryLocations) && parsed.pantryLocations.length ? parsed.pantryLocations : def.pantryLocations,
+            userProfile: {
+              ...def.userProfile,
+              ...(parsed.userProfile || {}),
+              nombre: activeProf.nombre
+            },
             n8nConfig: mergedN8n,
             uiPrefs: { ...def.uiPrefs, ...(parsed.uiPrefs || {}) }
           };
@@ -681,6 +763,18 @@
 
       function saveState() {
         try {
+          // Keep current active profile snapshot synced in profileData
+          if (state.activeProfileId) {
+            state.profileData[state.activeProfileId] = {
+              personalPlans: state.personalPlans,
+              planChecklist: state.planChecklist,
+              pantry: state.pantry,
+              shoppingChecked: state.shoppingChecked,
+              shoppingExtras: state.shoppingExtras,
+              miseChecked: state.miseChecked,
+              customMise: state.customMise
+            };
+          }
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         } catch (err) {
           showToast('No se pudo guardar en el navegador (almacenamiento lleno).', 'error');
@@ -703,8 +797,99 @@
         previewServings: {},        // temporary serving override in recipe detail when not planned
         activeTimers: {},           // { timerId: { id, label, recipeTitle, remainingSec, totalSec, running, finished } }
         cookingSession: null,       // { recipeId, stepIdx, method, showIngredients, wakeLock }
-        pantrySearch: ''
+        pantrySearch: '',
+        pantryLocationFilter: '',   // '' (all locations) or location name
+        activeHouse: '',            // overrides active profile's house temporarily if multi-house
+        expandedPlanRecipes: {},    // { [recipeId]: boolean }
+        planAddSearch: '',
+        planAddTag: ''
       };
+
+      function getActiveProfile() {
+        return state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0] || DEFAULT_PROFILES[0];
+      }
+
+      function getActiveHouse() {
+        const prof = getActiveProfile();
+        if (ui.activeHouse && state.houses.includes(ui.activeHouse)) return ui.activeHouse;
+        if (prof.casa && state.houses.includes(prof.casa)) return prof.casa;
+        return state.houses[0] || 'Casa principal';
+      }
+
+      function getHouseSupermarkets(house = getActiveHouse()) {
+        const list = state.supermarkets.filter(s => (s.casa || state.houses[0]) === house);
+        return list.length ? list : state.supermarkets;
+      }
+
+      function getHouseLocations(house = getActiveHouse()) {
+        const list = state.pantryLocations.filter(l => (l.casa || state.houses[0]) === house);
+        return list.length ? list : state.pantryLocations;
+      }
+
+      function updateHeaderProfileUI() {
+        const prof = getActiveProfile();
+        const avatarEl = document.getElementById('header-profile-avatar');
+        const nameEl = document.getElementById('header-profile-name');
+        const houseEl = document.getElementById('header-profile-house');
+        const accentEl = document.getElementById('header-profile-accent');
+        const color = prof.color || '#C85535';
+        const initials = (prof.nombre || 'U').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+        if (avatarEl) {
+          avatarEl.textContent = initials || 'U';
+          avatarEl.style.background = color;
+        }
+        if (nameEl) nameEl.textContent = prof.nombre || 'Sin perfil';
+        if (houseEl) houseEl.textContent = getActiveHouse();
+        if (accentEl) accentEl.style.background = color;
+      }
+
+      function switchActiveProfile(profileId) {
+        const target = state.profiles.find(p => p.id === profileId);
+        if (!target) return;
+        // Save outgoing profile data
+        if (state.activeProfileId) {
+          state.profileData[state.activeProfileId] = {
+            personalPlans: structuredClone(state.personalPlans),
+            planChecklist: structuredClone(state.planChecklist),
+            pantry: structuredClone(state.pantry),
+            shoppingChecked: structuredClone(state.shoppingChecked),
+            shoppingExtras: structuredClone(state.shoppingExtras),
+            miseChecked: structuredClone(state.miseChecked),
+            customMise: structuredClone(state.customMise)
+          };
+        }
+        state.activeProfileId = target.id;
+        state.userProfile.nombre = target.nombre;
+        ui.activeHouse = target.casa || state.houses[0] || 'Casa principal';
+        ui.pantryLocationFilter = '';
+
+        const incoming = state.profileData[target.id];
+        if (incoming) {
+          state.personalPlans = structuredClone(incoming.personalPlans || {});
+          state.planChecklist = structuredClone(incoming.planChecklist || {});
+          state.pantry = Array.isArray(incoming.pantry) ? incoming.pantry.map(p => normalizePantryItem(p, ui.activeHouse)) : [];
+          state.shoppingChecked = structuredClone(incoming.shoppingChecked || {});
+          state.shoppingExtras = structuredClone(incoming.shoppingExtras || []);
+          state.miseChecked = structuredClone(incoming.miseChecked || {});
+          state.customMise = structuredClone(incoming.customMise || {});
+        } else {
+          state.personalPlans = {};
+          state.planChecklist = {};
+          state.pantry = SAMPLE_PANTRY.map(p => normalizePantryItem(p, ui.activeHouse));
+          state.shoppingChecked = {};
+          state.shoppingExtras = [];
+          state.miseChecked = {};
+          state.customMise = {};
+        }
+
+        // Re-apply neutral + personal plans onto shared recipe list
+        state.recipes = applyPersonalPlans(state.recipes.map(r => ({ ...r, estado: 'por_probar', raciones_planificadas: r.raciones_base, fecha_planificada: '' })));
+        state.uiPrefs.selectedSupermarket = '';
+        saveState();
+        updateHeaderProfileUI();
+        renderApp();
+        showToast(`Perfil activo: ${target.nombre} (${ui.activeHouse})`, 'success');
+      }
 
       // Shared VPS backend state (auto-detected via /api/health; falls back gracefully to localStorage offline)
       const server = {
@@ -718,6 +903,22 @@
         const headers = { 'Content-Type': 'application/json' };
         if (state.userProfile?.pin) headers['X-Fogon-Pin'] = state.userProfile.pin;
         return headers;
+      }
+
+      async function syncConfigToServer() {
+        if (!server.connected) return;
+        try {
+          await fetch('/api/config', {
+            method: 'PUT',
+            headers: getServerHeaders(),
+            body: JSON.stringify({
+              profiles: state.profiles,
+              houses: state.houses,
+              supermarkets: state.supermarkets,
+              pantryLocations: state.pantryLocations
+            })
+          });
+        } catch {}
       }
 
       function recordPersonalPlan(recipe) {
@@ -770,6 +971,30 @@
           server.pinRequired = Boolean(health.pinRequired);
           server.n8nConfigured = Boolean(health.n8nConfigured);
           updateSyncSubtitle();
+
+          // Sync shared household config (profiles, houses, supermarkets, pantry locations)
+          try {
+            const cfgRes = await fetch('/api/config', { cache: 'no-store' });
+            if (cfgRes.ok) {
+              const cfgData = await cfgRes.json();
+              if (cfgData?.config) {
+                const c = cfgData.config;
+                if (Array.isArray(c.houses) && c.houses.length) state.houses = c.houses;
+                if (Array.isArray(c.profiles) && c.profiles.length) {
+                  state.profiles = c.profiles;
+                  if (!state.profiles.some(p => p.id === state.activeProfileId)) {
+                    state.activeProfileId = state.profiles[0].id;
+                    state.userProfile.nombre = state.profiles[0].nombre;
+                  }
+                }
+                if (Array.isArray(c.supermarkets) && c.supermarkets.length) state.supermarkets = c.supermarkets;
+                if (Array.isArray(c.pantryLocations) && c.pantryLocations.length) state.pantryLocations = c.pantryLocations;
+                updateHeaderProfileUI();
+              } else {
+                syncConfigToServer();
+              }
+            }
+          } catch {}
 
           // Save any existing personal states before replacing shared recipe list
           state.recipes.forEach(r => {
@@ -1120,18 +1345,126 @@
         return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg).replace(/'/g, '%27')}`;
       }
 
-      function isInPantry(ingredientName) {
+      function findPantryMatch(ingredientName, house = getActiveHouse()) {
         const key = normalizeIngredientKey(ingredientName);
-        if (!key) return false;
-        return state.pantry.some(item => {
+        if (!key) return null;
+        const inHouse = state.pantry.filter(item => !item.casa || item.casa === house);
+        return inHouse.find(item => {
           if (!item.tiene) return false;
           const pKey = normalizeIngredientKey(item.nombre);
           return pKey === key || (pKey.length >= 4 && key.includes(pKey)) || (key.length >= 4 && pKey.includes(key));
+        }) || null;
+      }
+
+      function isInPantry(ingredientName) {
+        return Boolean(findPantryMatch(ingredientName));
+      }
+
+      function getPlanIngredientKey(recipeId, ingIdx) {
+        return `${recipeId}::${ingIdx}`;
+      }
+
+      function getPlanIngredientState(recipe, ing, ingIdx) {
+        const key = getPlanIngredientKey(recipe.id, ingIdx);
+        const saved = state.planChecklist[key];
+        const houseLocs = getHouseLocations();
+        const defaultLoc = houseLocs[0]?.nombre || 'Despensa secos';
+        if (saved && (saved.status === 'comprar' || saved.status === 'despensa')) {
+          return {
+            status: saved.status,
+            supermarketId: saved.supermarketId || ANY_SUPERMARKET,
+            location: saved.location || defaultLoc
+          };
+        }
+        const match = findPantryMatch(ing.nombre);
+        if (match) {
+          return {
+            status: 'despensa',
+            supermarketId: ANY_SUPERMARKET,
+            location: match.ubicacion || defaultLoc
+          };
+        }
+        return {
+          status: 'comprar',
+          supermarketId: ANY_SUPERMARKET,
+          location: inferDefaultLocation(ing.nombre, ing.tienda_categoria) || defaultLoc
+        };
+      }
+
+      function getDisplayFormatUnit(cantidad, unidad, explicitFormat = '') {
+        const fmt = (explicitFormat || '').trim();
+        if (fmt) return fmt;
+        const u = (unidad || '').trim().toLowerCase();
+        if (!u) return '';
+        if (u === 'g' && Number(cantidad) >= 1000) return 'kg';
+        if (u === 'ml' && Number(cantidad) >= 1000) return 'l';
+        return u;
+      }
+
+      function formatIngredientWithFormat(nombre, cantidad, unidad, explicitFormat = '') {
+        const base = String(nombre || '').trim();
+        const fmt = getDisplayFormatUnit(cantidad, unidad, explicitFormat);
+        if (!fmt) return base;
+        if (base.toLowerCase().endsWith(`- ${fmt.toLowerCase()}`)) return base;
+        return `${base} - ${fmt}`;
+      }
+
+      function getSupermarketName(supermarketId) {
+        if (!supermarketId || supermarketId === ANY_SUPERMARKET) return 'Todos o cualquiera';
+        const sup = state.supermarkets.find(s => s.id === supermarketId);
+        return sup ? sup.nombre : 'Todos o cualquiera';
+      }
+
+      function getRecipeMiseTasks(recipe) {
+        const factor = (recipe.raciones_planificadas || recipe.raciones_base) / (recipe.raciones_base || 1);
+        const scaledIngs = (recipe.ingredientes || []).map(ing => {
+          const norm = normalizeMetricUnit(ing.cantidad * factor, ing.unidad);
+          return {
+            nombre: ing.nombre,
+            key: normalizeIngredientKey(ing.nombre),
+            qtyText: formatQty(norm.cantidad, norm.unidad)
+          };
         });
+
+        const baseTasks = (recipe.mise_en_place || []).map((raw, idx) => {
+          const isObj = raw && typeof raw === 'object';
+          const text = isObj ? String(raw.texto || '') : String(raw || '');
+          let cantidad = isObj ? String(raw.cantidad || '').trim() : '';
+          if (!cantidad) {
+            const normText = text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+            const matched = [];
+            scaledIngs.forEach(si => {
+              const firstWord = si.key.split(' ')[0];
+              if ((si.key.length >= 3 && normText.includes(si.key)) || (firstWord && firstWord.length >= 4 && normText.includes(firstWord))) {
+                matched.push(`${si.nombre}: ${si.qtyText}`);
+              }
+            });
+            if (matched.length) cantidad = matched.slice(0, 3).join(' · ');
+          }
+          return {
+            key: `${recipe.id}_${idx}`,
+            texto: text,
+            cantidad,
+            done: Boolean(state.miseChecked[`${recipe.id}_${idx}`]),
+            isCustom: false
+          };
+        });
+
+        const customList = Array.isArray(state.customMise[recipe.id]) ? state.customMise[recipe.id] : [];
+        const customTasks = customList.map(c => ({
+          key: `${recipe.id}_c_${c.id}`,
+          customId: c.id,
+          texto: c.texto,
+          cantidad: c.cantidad || '',
+          done: Boolean(state.miseChecked[`${recipe.id}_c_${c.id}`]),
+          isCustom: true
+        }));
+
+        return [...baseTasks, ...customTasks];
       }
 
       /* =====================================================================
-         4. SHOPPING LIST AGGREGATION ENGINE
+         4. SHOPPING LIST AGGREGATION ENGINE (BY SUPERMARKET)
       ===================================================================== */
       function computeShoppingList() {
         const planned = state.recipes.filter(r => r.estado === 'este_mes');
@@ -1139,10 +1472,14 @@
 
         planned.forEach(recipe => {
           const factor = (recipe.raciones_planificadas || recipe.raciones_base) / (recipe.raciones_base || 1);
-          recipe.ingredientes.forEach(ing => {
+          recipe.ingredientes.forEach((ing, ingIdx) => {
+            const planState = getPlanIngredientState(recipe, ing, ingIdx);
+            if (planState.status === 'despensa') return; // Already in pantry -> skip shopping list
+
             const norm = normalizeMetricUnit(ing.cantidad * factor, ing.unidad);
             const keyName = normalizeIngredientKey(ing.nombre);
-            const aggKey = `${keyName}__${norm.unidad}`;
+            const supId = planState.supermarketId || ANY_SUPERMARKET;
+            const aggKey = `${keyName}__${norm.unidad}__${supId}`;
 
             if (!map.has(aggKey)) {
               map.set(aggKey, {
@@ -1150,13 +1487,15 @@
                 nombre: ing.nombre,
                 cantidad: 0,
                 unidad: norm.unidad,
-                tienda_categoria: ing.tienda_categoria || 'Súper general',
-                inPantry: isInPantry(ing.nombre),
+                formato: '',
+                supermarketId: supId,
+                planKeys: [],
                 sources: []
               });
             }
             const entry = map.get(aggKey);
             entry.cantidad += norm.cantidad;
+            entry.planKeys.push(getPlanIngredientKey(recipe.id, ingIdx));
             entry.sources.push({
               recipeId: recipe.id,
               recipeTitle: recipe.titulo,
@@ -1167,23 +1506,28 @@
           });
         });
 
-        // Include manual extras
         const items = Array.from(map.values()).map(item => ({
           ...item,
+          displayName: formatIngredientWithFormat(item.nombre, item.cantidad, item.unidad, item.formato),
           checked: Boolean(state.shoppingChecked[item.key]),
           isExtra: false
         }));
 
         state.shoppingExtras.forEach(ext => {
+          const qty = Number(ext.cantidad) || 1;
+          const unit = ext.unidad || 'ud';
+          const fmt = ext.formato || '';
           items.push({
             key: `extra__${ext.id}`,
             extraId: ext.id,
             nombre: ext.nombre,
-            cantidad: Number(ext.cantidad) || 1,
-            unidad: ext.unidad || 'ud',
-            tienda_categoria: ext.tienda_categoria || 'Súper general',
-            inPantry: false,
-            sources: [{ recipeId: null, recipeTitle: 'Añadido manualmente', cantidad: Number(ext.cantidad) || 1, unidad: ext.unidad || 'ud', nota: '' }],
+            displayName: formatIngredientWithFormat(ext.nombre, qty, unit, fmt),
+            cantidad: qty,
+            unidad: unit,
+            formato: fmt,
+            supermarketId: ext.supermarketId || ANY_SUPERMARKET,
+            planKeys: [],
+            sources: [{ recipeId: null, recipeTitle: 'Añadido manualmente', cantidad: qty, unidad: unit, nota: '' }],
             checked: Boolean(ext.checked),
             isExtra: true
           });
@@ -1356,9 +1700,10 @@
          7. NAVIGATION & BADGES
       ===================================================================== */
       function updateNavState() {
+        updateHeaderProfileUI();
         const plannedCount = state.recipes.filter(r => r.estado === 'este_mes').length;
         const { items } = computeShoppingList();
-        const pendingBuy = items.filter(i => !i.checked && !(state.uiPrefs.hidePantryInShopping && i.inPantry)).length;
+        const pendingBuy = items.filter(i => !i.checked).length;
 
         const setBadge = (id, count) => {
           const el = document.getElementById(id);
@@ -1438,9 +1783,10 @@
       function renderRecipesView() {
         const allTags = Array.from(new Set(state.recipes.flatMap(r => r.etiquetas))).sort((a, b) => a.localeCompare(b, 'es'));
         const q = ui.searchQuery.trim().toLowerCase();
-        const viewMode = state.uiPrefs.recipeView || 'galeria';
+        const viewMode = state.uiPrefs.recipeView || 'galeria'; // galeria | tarjetas | lista
+        const sortMode = state.uiPrefs.recipeSort || 'recientes'; // recientes | nombre
 
-        const filtered = state.recipes.filter(r => {
+        let filtered = state.recipes.filter(r => {
           if (ui.statusFilter !== 'todas' && r.estado !== ui.statusFilter) return false;
           if (ui.tm5Only && !r.thermomix_tm5?.pasos?.length) return false;
           if (ui.tagFilter && !r.etiquetas.includes(ui.tagFilter)) return false;
@@ -1458,6 +1804,10 @@
           return true;
         });
 
+        if (sortMode === 'nombre') {
+          filtered = [...filtered].sort((a, b) => (a.titulo || '').localeCompare(b.titulo || '', 'es', { sensitivity: 'base' }));
+        }
+
         const counts = {
           todas: state.recipes.length,
           por_probar: state.recipes.filter(r => r.estado === 'por_probar').length,
@@ -1473,8 +1823,8 @@
           { id: 'hecha', label: 'Hechas' }
         ];
 
-        // Pick next scheduled planned recipe for the editorial spotlight when browsing unfiltered
-        const showHero = !q && ui.statusFilter === 'todas' && !ui.tagFilter && !ui.tm5Only && state.recipes.length > 0;
+        // Show editorial spotlight only in visual gallery/cards mode when unfiltered and not sorting A-Z
+        const showHero = viewMode !== 'lista' && sortMode !== 'nombre' && !q && ui.statusFilter === 'todas' && !ui.tagFilter && !ui.tm5Only && state.recipes.length > 0;
         const nextPlanned = state.recipes
           .filter(r => r.estado === 'este_mes')
           .sort((a, b) => (a.fecha_planificada || '9999').localeCompare(b.fecha_planificada || '9999'))[0] || state.recipes[0];
@@ -1485,7 +1835,7 @@
 
         return `
           <section class="animate-fade-up space-y-5">
-            <!-- Ultra-clean top bar: search + compact filters so photography starts immediately -->
+            <!-- Ultra-clean top bar: search + view switcher (Galería / Tarjetas / Lista) + A-Z sort -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="flex items-baseline gap-2.5">
                 <h1 class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink">Recetario</h1>
@@ -1497,19 +1847,31 @@
                 ` : ''}
               </div>
               <div class="flex items-center gap-2 w-full sm:w-auto">
-                <div class="relative flex-1 sm:w-72">
+                <div class="relative flex-1 sm:w-64">
                   <svg class="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
                   <input id="recipe-search-input" type="search" value="${escapeHtml(ui.searchQuery)}" placeholder="Buscar receta o ingrediente…"
                     class="w-full pl-10 pr-4 py-2 rounded-2xl bg-surface border border-hairline text-sm text-ink placeholder:text-ink-subtle shadow-soft transition" />
                 </div>
+                <button data-toggle-recipe-sort type="button" title="${sortMode === 'nombre' ? 'Ordenado por nombre (A–Z)' : 'Ordenar por nombre (A–Z)'}"
+                  class="px-2.5 py-2 rounded-2xl border text-xs font-bold shadow-soft transition shrink-0 ${
+                    sortMode === 'nombre'
+                      ? 'bg-ink text-white border-ink'
+                      : 'bg-surface border-hairline text-ink-muted hover:text-ink'
+                  }">
+                  A–Z
+                </button>
                 <div class="inline-flex bg-surface border border-hairline rounded-2xl p-1 shadow-soft shrink-0" role="group" aria-label="Vista">
-                  <button data-recipe-view="galeria" type="button" title="Muro fotográfico Pinterest"
+                  <button data-recipe-view="galeria" type="button" title="Muro fotográfico"
                     class="p-1.5 rounded-xl transition ${viewMode === 'galeria' ? 'bg-ink text-white' : 'text-ink-subtle hover:text-ink'}">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
                   </button>
-                  <button data-recipe-view="tarjetas" type="button" title="Vista fichas"
+                  <button data-recipe-view="tarjetas" type="button" title="Vista tarjetas"
                     class="p-1.5 rounded-xl transition ${viewMode === 'tarjetas' ? 'bg-ink text-white' : 'text-ink-subtle hover:text-ink'}">
                     <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/></svg>
+                  </button>
+                  <button data-recipe-view="lista" type="button" title="Vista en lista"
+                    class="p-1.5 rounded-xl transition ${viewMode === 'lista' ? 'bg-ink text-white' : 'text-ink-subtle hover:text-ink'}">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
                   </button>
                 </div>
               </div>
@@ -1561,15 +1923,19 @@
             <!-- Cinematic Editorial Hero Spotlight -->
             ${showHero && nextPlanned ? renderHeroSpotlight(nextPlanned) : ''}
 
-            <!-- Pinterest Editorial Photo Masonry Wall / Compact Cards -->
+            <!-- Recipes Collection: Galería / Tarjetas / Lista -->
             ${(gridRecipes.length || (showHero && nextPlanned)) ? `
               ${gridRecipes.length ? (viewMode === 'galeria' ? `
                 <div class="columns-2 lg:columns-3 gap-3.5 sm:gap-5 [column-fill:_balance]">
                   ${gridRecipes.map((r, i) => renderVisualGalleryCard(r, i)).join('')}
                 </div>
-              ` : `
+              ` : viewMode === 'tarjetas' ? `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
                   ${gridRecipes.map(renderRecipeCard).join('')}
+                </div>
+              ` : `
+                <div class="bg-surface border border-hairline rounded-3xl overflow-hidden shadow-soft divide-y divide-hairline/70">
+                  ${gridRecipes.map(renderRecipeListRow).join('')}
                 </div>
               `) : ''}
             ` : `
@@ -1588,11 +1954,51 @@
         `;
       }
 
-      function renderHeroSpotlight(r) {
-        const platform = detectPlatform(r.url_origen);
+      function renderRecipeListRow(r) {
+        const isPlanned = r.estado === 'este_mes';
         const fallback = getFallbackImageDataUrl(r.titulo);
         const imgSrc = r.imagen_url || fallback;
-        const label = r.estado === 'este_mes'
+        return `
+          <div class="px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-canvas/55 transition-colors">
+            <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer flex items-center gap-3 flex-1 min-w-0">
+              <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(r.titulo)}" loading="lazy"
+                onerror="this.onerror=null;this.src='${fallback}'"
+                class="w-11 h-11 rounded-xl object-cover bg-sand shrink-0" />
+              <div class="min-w-0 flex-1">
+                <p class="font-serif text-sm sm:text-base font-semibold text-ink truncate">${escapeHtml(r.titulo)}</p>
+                <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted mt-0.5">
+                  <span class="tabular-nums">${r.tiempo_total_min} min</span>
+                  <span>&middot;</span>
+                  <span class="tabular-nums">${r.raciones_base} rac.</span>
+                  ${r.thermomix_tm5?.pasos?.length ? `<span class="px-1.5 py-0.2 rounded-full bg-olive-50 text-olive-700 font-bold text-[10px]">TM5</span>` : ''}
+                  ${r.etiquetas.slice(0, 2).map(t => `<span class="hidden sm:inline text-ink-subtle">#${escapeHtml(t)}</span>`).join('')}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button data-toggle-plan="${escapeHtml(r.id)}" type="button" title="${isPlanned ? 'Quitar del plan' : 'Añadir al plan'}"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition ${
+                  isPlanned
+                    ? 'bg-amberwarm-600 text-white'
+                    : 'bg-sand/80 hover:bg-terracotta-500 hover:text-white text-ink'
+                }">
+                ${isPlanned ? '✓ Plan' : '+ Plan'}
+              </button>
+              <button data-delete-recipe="${escapeHtml(r.id)}" type="button" title="Eliminar receta" aria-label="Eliminar receta"
+                class="w-8 h-8 rounded-xl bg-surface border border-hairline hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-ink-muted flex items-center justify-center transition">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderHeroSpotlight(r) {
+        const platform = detectPlatform(r.url_origen);
+        const isPlanned = r.estado === 'este_mes';
+        const fallback = getFallbackImageDataUrl(r.titulo);
+        const imgSrc = r.imagen_url || fallback;
+        const label = isPlanned
           ? (r.fecha_planificada ? `Próxima en el fogón · ${formatHumanDate(r.fecha_planificada)}` : 'En tu plan de este mes')
           : 'Destacada';
 
@@ -1603,18 +2009,25 @@
               class="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#14100D]/90 via-[#14100D]/30 to-transparent"></div>
 
-            <!-- Minimal top badges -->
+            <!-- Minimal top badges & direct Plan + Delete actions -->
             <div class="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-terracotta-500/95 backdrop-blur-sm text-white shadow-sm">
                 ${escapeHtml(label)}
               </span>
               <div class="flex items-center gap-1.5">
-                <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/95 text-ink shadow-sm">
-                  ${platformIconSvg(platform.id, 'w-3 h-3')}
-                  <span>${platform.label}</span>
-                </span>
+                <button data-toggle-plan="${escapeHtml(r.id)}" type="button" title="${isPlanned ? 'Quitar del plan' : 'Añadir al plan de este mes'}"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold shadow-sm transition active:scale-95 ${
+                    isPlanned
+                      ? 'bg-amberwarm-600 text-white'
+                      : 'bg-black/45 hover:bg-terracotta-500 backdrop-blur-md text-white border border-white/25'
+                  }">
+                  ${isPlanned
+                    ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>En el plan</span>`
+                    : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span>Plan</span>`
+                  }
+                </button>
                 <button data-delete-recipe="${escapeHtml(r.id)}" type="button" title="Eliminar receta" aria-label="Eliminar receta"
-                  class="w-7 h-7 rounded-full bg-black/45 hover:bg-red-600 backdrop-blur-md text-white/90 hover:text-white border border-white/20 flex items-center justify-center transition active:scale-95">
+                  class="w-8 h-8 rounded-full bg-black/45 hover:bg-red-600 backdrop-blur-md text-white/90 hover:text-white border border-white/25 flex items-center justify-center transition active:scale-95">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
                 </button>
               </div>
@@ -1624,6 +2037,8 @@
             <div class="relative z-10 w-full p-5 sm:p-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
               <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer max-w-xl">
                 <p class="text-xs font-medium text-white/80 mb-1.5 flex flex-wrap items-center gap-2">
+                  <span class="inline-flex items-center gap-1">${platformIconSvg(platform.id, 'w-3 h-3')}<span>${platform.label}</span></span>
+                  <span>&middot;</span>
                   <span class="tabular-nums">${r.tiempo_total_min} min</span>
                   <span>&middot;</span>
                   <span class="tabular-nums">${r.raciones_planificadas || r.raciones_base} rac.</span>
@@ -2107,6 +2522,10 @@
 
       /* -------------------- VIEW 2: PLANIFICACIÓN -------------------- */
       function renderPlanView() {
+        const activeHouse = getActiveHouse();
+        const houseSupermarkets = getHouseSupermarkets(activeHouse);
+        const houseLocations = getHouseLocations(activeHouse);
+
         const planned = state.recipes
           .filter(r => r.estado === 'este_mes')
           .sort((a, b) => {
@@ -2116,145 +2535,260 @@
             return a.fecha_planificada.localeCompare(b.fecha_planificada);
           });
 
-        const others = state.recipes.filter(r => r.estado !== 'este_mes');
-        const totalServings = planned.reduce((acc, r) => acc + (r.raciones_planificadas || r.raciones_base), 0);
+        // Default first planned recipe expanded if user hasn't explicitly toggled any yet
+        if (planned.length && Object.keys(ui.expandedPlanRecipes).length === 0) {
+          ui.expandedPlanRecipes[planned[0].id] = true;
+        }
 
-        const aggregatedMise = planned.flatMap(r =>
-          r.mise_en_place.map((text, idx) => ({
-            key: `${r.id}_${idx}`,
-            recipeId: r.id,
-            recipeTitle: r.titulo,
-            fecha: r.fecha_planificada,
-            text,
-            done: Boolean(state.miseChecked[`${r.id}_${idx}`])
-          }))
-        );
+        const othersAll = state.recipes.filter(r => r.estado !== 'este_mes');
+        const otherTags = Array.from(new Set(othersAll.flatMap(r => r.etiquetas))).sort((a, b) => a.localeCompare(b, 'es'));
+        const addQ = ui.planAddSearch.trim().toLowerCase();
+        const othersFiltered = othersAll
+          .filter(r => {
+            if (ui.planAddTag && !r.etiquetas.includes(ui.planAddTag)) return false;
+            if (addQ) {
+              const hay = [r.titulo, r.autor, ...r.etiquetas, ...r.ingredientes.map(i => i.nombre)].join(' ').toLowerCase();
+              if (!hay.includes(addQ)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => (a.titulo || '').localeCompare(b.titulo || '', 'es', { sensitivity: 'base' }));
 
         return `
           <section class="animate-fade-up space-y-6">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
                 <h1 class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink">Planificación</h1>
-                <p class="text-sm text-ink-muted mt-1">Ajusta las raciones de tus recetas de este mes; la lista de la compra se recalcula al instante.</p>
+                <p class="text-sm text-ink-muted mt-1">Despliega cada receta para asignar ingredientes a despensa o súper y revisar su mise en place.</p>
               </div>
-              ${planned.length ? `
-                <button data-go-tab="compra" type="button"
-                  class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-olive-600 hover:bg-olive-700 text-white text-sm font-semibold shadow-sm transition">
-                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
-                  <span>Ir a la compra</span>
-                </button>
-              ` : ''}
-            </div>
-
-            <!-- Summary strip -->
-            <div class="grid grid-cols-3 gap-3">
-              <div class="bg-surface border border-hairline rounded-2xl p-4 shadow-soft">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Planificadas</span>
-                <p class="font-serif text-2xl font-semibold text-ink mt-1 tabular-nums">${planned.length}</p>
-              </div>
-              <div class="bg-surface border border-hairline rounded-2xl p-4 shadow-soft">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Raciones totales</span>
-                <p class="font-serif text-2xl font-semibold text-ink mt-1 tabular-nums">${totalServings}</p>
-              </div>
-              <div class="bg-surface border border-hairline rounded-2xl p-4 shadow-soft">
-                <span class="text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">Prep. previa</span>
-                <p class="font-serif text-2xl font-semibold text-amberwarm-700 mt-1 tabular-nums">${aggregatedMise.filter(m => !m.done).length}</p>
+              <div class="flex items-center gap-2">
+                ${state.houses.length > 1 ? `
+                  <select data-change-active-house aria-label="Casa activa" class="px-3 py-2.5 rounded-2xl bg-surface border border-hairline text-xs font-semibold text-ink shadow-soft">
+                    ${state.houses.map(h => `<option value="${escapeHtml(h)}" ${h === activeHouse ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
+                  </select>
+                ` : ''}
+                ${planned.length ? `
+                  <button data-go-tab="compra" type="button"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl bg-olive-600 hover:bg-olive-700 text-white text-sm font-semibold shadow-sm transition">
+                    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z"/><path d="M3 6h18"/></svg>
+                    <span>Ir a la compra</span>
+                  </button>
+                ` : ''}
               </div>
             </div>
 
-            <!-- Planned Recipes List -->
+            <!-- Collapsible Planned Recipes Accordions (no 3 summary boxes) -->
             ${planned.length ? `
-              <div class="space-y-3">
+              <div class="space-y-3.5">
                 ${planned.map(r => {
                   const fallback = getFallbackImageDataUrl(r.titulo);
+                  const isExpanded = Boolean(ui.expandedPlanRecipes[r.id]);
+                  const factor = (r.raciones_planificadas || r.raciones_base) / (r.raciones_base || 1);
+                  const ingStates = r.ingredientes.map((ing, idx) => ({
+                    ing,
+                    idx,
+                    key: getPlanIngredientKey(r.id, idx),
+                    norm: normalizeMetricUnit(ing.cantidad * factor, ing.unidad),
+                    planState: getPlanIngredientState(r, ing, idx)
+                  }));
+                  const buyCount = ingStates.filter(x => x.planState.status === 'comprar').length;
+                  const pantryCount = ingStates.filter(x => x.planState.status === 'despensa').length;
+                  const miseTasks = getRecipeMiseTasks(r);
+                  const pendingMise = miseTasks.filter(m => !m.done).length;
+
                   return `
-                    <div class="bg-surface border border-hairline rounded-3xl p-4 shadow-soft flex flex-col sm:flex-row sm:items-center gap-4">
-                      <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer flex items-center gap-3.5 flex-1 min-w-0">
-                        <img src="${escapeHtml(r.imagen_url || fallback)}" alt="${escapeHtml(r.titulo)}"
-                          onerror="this.onerror=null;this.src='${fallback}'"
-                          class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover bg-sand shrink-0" />
-                        <div class="min-w-0">
-                          <span class="inline-block text-[11px] font-semibold text-amberwarm-700 bg-amberwarm-50 px-2 py-0.5 rounded-lg mb-1">
-                            ${escapeHtml(formatHumanDate(r.fecha_planificada))}
-                          </span>
-                          <h2 class="font-serif text-base sm:text-lg font-semibold text-ink leading-snug line-clamp-2 hover:text-terracotta-600 transition-colors">
-                            ${escapeHtml(r.titulo)}
-                          </h2>
-                          <p class="text-xs text-ink-muted mt-0.5 tabular-nums">${r.tiempo_total_min} min &middot; Base ${r.raciones_base} rac.</p>
+                    <div class="bg-surface border border-hairline rounded-3xl overflow-hidden shadow-soft transition-all">
+                      <!-- Accordion Header -->
+                      <div class="p-4 flex flex-col sm:flex-row sm:items-center gap-3.5">
+                        <div class="flex items-center gap-3 flex-1 min-w-0">
+                          <button data-toggle-plan-expand="${escapeHtml(r.id)}" type="button" aria-expanded="${isExpanded ? 'true' : 'false'}"
+                            class="w-9 h-9 rounded-xl bg-canvas hover:bg-sand border border-hairline text-ink-muted hover:text-ink flex items-center justify-center shrink-0 transition" title="${isExpanded ? 'Contraer' : 'Desplegar'}">
+                            <svg class="w-4 h-4 transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="m6 9 6 6 6-6"/></svg>
+                          </button>
+                          <img data-open-recipe="${escapeHtml(r.id)}" src="${escapeHtml(r.imagen_url || fallback)}" alt="${escapeHtml(r.titulo)}"
+                            onerror="this.onerror=null;this.src='${fallback}'"
+                            class="cursor-pointer w-14 h-14 sm:w-16 sm:h-16 rounded-2xl object-cover bg-sand shrink-0" />
+                          <div data-toggle-plan-expand="${escapeHtml(r.id)}" class="cursor-pointer min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                              <span class="text-[11px] font-semibold text-amberwarm-700 bg-amberwarm-50 px-2 py-0.5 rounded-lg">
+                                ${escapeHtml(formatHumanDate(r.fecha_planificada))}
+                              </span>
+                              <span class="text-[11px] font-medium text-ink-subtle tabular-nums">${buyCount} comprar &middot; ${pantryCount} despensa${miseTasks.length ? ` &middot; ${pendingMise} prep.` : ''}</span>
+                            </div>
+                            <h2 class="font-serif text-base sm:text-lg font-semibold text-ink leading-snug line-clamp-2 hover:text-terracotta-600 transition-colors">
+                              ${escapeHtml(r.titulo)}
+                            </h2>
+                          </div>
+                        </div>
+
+                        <!-- Compact Recipe Controls -->
+                        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2 pt-2.5 sm:pt-0 border-t sm:border-t-0 border-hairline/70">
+                          <input data-set-date="${escapeHtml(r.id)}" type="date" aria-label="Fecha planificada" value="${escapeHtml(r.fecha_planificada || '')}"
+                            class="px-2.5 py-1.5 rounded-xl bg-canvas border border-hairline text-xs font-medium text-ink h-9" />
+
+                          <div class="flex items-center gap-1 bg-canvas border border-hairline rounded-xl p-0.5 h-9">
+                            <button data-step-servings="${escapeHtml(r.id)}" data-delta="-1" type="button" aria-label="Menos raciones"
+                              class="w-7 h-7 rounded-lg bg-surface hover:bg-sand font-bold text-ink flex items-center justify-center shadow-sm">&minus;</button>
+                            <span class="px-1.5 text-xs font-bold text-ink tabular-nums min-w-[42px] text-center">${r.raciones_planificadas} rac.</span>
+                            <button data-step-servings="${escapeHtml(r.id)}" data-delta="1" type="button" aria-label="Más raciones"
+                              class="w-7 h-7 rounded-lg bg-surface hover:bg-sand font-bold text-ink flex items-center justify-center shadow-sm">+</button>
+                          </div>
+
+                          <div class="flex items-center gap-1">
+                            <button data-open-recipe="${escapeHtml(r.id)}" type="button" title="Ver ficha completa"
+                              class="h-9 px-2.5 rounded-xl bg-canvas hover:bg-sand text-ink-muted hover:text-ink text-xs font-semibold transition">Ficha</button>
+                            <button data-set-status="${escapeHtml(r.id)}" data-status-val="hecha" type="button" title="Marcar como hecha"
+                              class="h-9 px-2.5 rounded-xl bg-olive-50 hover:bg-olive-100 text-olive-700 text-xs font-semibold transition">Hecha</button>
+                            <button data-set-status="${escapeHtml(r.id)}" data-status-val="por_probar" type="button" title="Quitar del plan" aria-label="Quitar del plan"
+                              class="h-9 w-8 rounded-xl bg-canvas hover:bg-sand text-ink-subtle hover:text-ink flex items-center justify-center transition">&times;</button>
+                          </div>
                         </div>
                       </div>
 
-                      <!-- Controls -->
-                      <div class="flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-end gap-2 pt-3 sm:pt-0 border-t sm:border-t-0 border-hairline/70">
-                        <input data-set-date="${escapeHtml(r.id)}" type="date" aria-label="Fecha planificada" value="${escapeHtml(r.fecha_planificada || '')}"
-                          class="px-2.5 py-1.5 rounded-xl bg-canvas border border-hairline text-xs font-medium text-ink h-10" />
+                      <!-- Expanded Body: Ingredients Checklist + Per-Recipe Mise en Place -->
+                      ${isExpanded ? `
+                        <div class="border-t border-hairline bg-canvas/45 p-4 sm:p-5 space-y-5 animate-fade-up">
+                          <!-- 1. Ingredients Checklist (Despensa + ubicación vs Comprar + súper) -->
+                          <div>
+                            <div class="flex items-center justify-between gap-2 mb-2.5">
+                              <h3 class="text-xs font-bold uppercase tracking-wider text-ink-subtle">Checklist de ingredientes (${r.raciones_planificadas} rac.)</h3>
+                              <span class="text-[11px] text-ink-muted">${escapeHtml(activeHouse)}</span>
+                            </div>
+                            <ul class="bg-surface border border-hairline rounded-2xl divide-y divide-hairline/60 overflow-hidden">
+                              ${ingStates.map(({ ing, idx, key, norm, planState }) => {
+                                const inPantryChoice = planState.status === 'despensa';
+                                return `
+                                  <li class="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                    <div class="flex items-baseline justify-between sm:justify-start gap-2 min-w-0">
+                                      <span class="text-sm font-semibold text-ink truncate">${escapeHtml(ing.nombre)}</span>
+                                      <span class="text-xs font-bold tabular-nums px-2 py-0.5 rounded-lg bg-sand/80 text-ink shrink-0">${escapeHtml(formatQty(norm.cantidad, norm.unidad))}</span>
+                                    </div>
+                                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-1.5 shrink-0">
+                                      <div class="inline-flex bg-canvas border border-hairline rounded-xl p-0.5 text-[11px] font-semibold">
+                                        <button data-plan-ing-status="${escapeHtml(key)}" data-ing-status-val="despensa" data-ing-name="${escapeHtml(ing.nombre)}" type="button"
+                                          class="px-2.5 py-1 rounded-lg transition ${inPantryChoice ? 'bg-olive-600 text-white shadow-sm' : 'text-ink-muted hover:text-ink'}">
+                                          Despensa
+                                        </button>
+                                        <button data-plan-ing-status="${escapeHtml(key)}" data-ing-status-val="comprar" data-ing-name="${escapeHtml(ing.nombre)}" type="button"
+                                          class="px-2.5 py-1 rounded-lg transition ${!inPantryChoice ? 'bg-terracotta-500 text-white shadow-sm' : 'text-ink-muted hover:text-ink'}">
+                                          Comprar
+                                        </button>
+                                      </div>
 
-                        <div class="flex items-center gap-1 bg-canvas border border-hairline rounded-xl p-1 h-10">
-                          <button data-step-servings="${escapeHtml(r.id)}" data-delta="-1" type="button" aria-label="Menos raciones"
-                            class="w-8 h-8 rounded-lg bg-surface hover:bg-sand font-bold text-ink flex items-center justify-center shadow-sm">&minus;</button>
-                          <span class="px-2 text-xs font-bold text-ink tabular-nums min-w-[44px] text-center">${r.raciones_planificadas} rac.</span>
-                          <button data-step-servings="${escapeHtml(r.id)}" data-delta="1" type="button" aria-label="Más raciones"
-                            class="w-8 h-8 rounded-lg bg-surface hover:bg-sand font-bold text-ink flex items-center justify-center shadow-sm">+</button>
-                        </div>
+                                      ${inPantryChoice ? `
+                                        <select data-plan-ing-location="${escapeHtml(key)}" data-ing-name="${escapeHtml(ing.nombre)}" aria-label="Ubicación en despensa"
+                                          class="px-2.5 py-1.5 rounded-xl bg-olive-50/70 border border-olive-100 text-xs font-semibold text-olive-700 max-w-[175px]">
+                                          ${houseLocations.map(l => `<option value="${escapeHtml(l.nombre)}" ${l.nombre === planState.location ? 'selected' : ''}>${escapeHtml(l.nombre)}</option>`).join('')}
+                                        </select>
+                                      ` : `
+                                        <select data-plan-ing-supermarket="${escapeHtml(key)}" aria-label="Supermercado"
+                                          class="px-2.5 py-1.5 rounded-xl bg-canvas border border-hairline text-xs font-semibold text-ink max-w-[175px]">
+                                          <option value="${ANY_SUPERMARKET}" ${planState.supermarketId === ANY_SUPERMARKET ? 'selected' : ''}>Todos o cualquiera</option>
+                                          ${houseSupermarkets.map(s => `<option value="${escapeHtml(s.id)}" ${s.id === planState.supermarketId ? 'selected' : ''}>${escapeHtml(s.nombre)}</option>`).join('')}
+                                        </select>
+                                      `}
+                                    </div>
+                                  </li>
+                                `;
+                              }).join('')}
+                            </ul>
+                          </div>
 
-                        <div class="flex items-center gap-1">
-                          <button data-set-status="${escapeHtml(r.id)}" data-status-val="hecha" type="button" title="Marcar como hecha"
-                            class="h-10 px-3 rounded-xl bg-olive-50 hover:bg-olive-100 text-olive-700 text-xs font-semibold transition">Hecha</button>
-                          <button data-set-status="${escapeHtml(r.id)}" data-status-val="por_probar" type="button" title="Quitar del plan" aria-label="Quitar del plan"
-                            class="h-10 w-9 rounded-xl bg-canvas hover:bg-sand text-ink-subtle hover:text-ink flex items-center justify-center transition">&times;</button>
+                          <!-- 2. Per-Recipe Mise en Place (with weight/quantity, no redundant recipe label) -->
+                          <div class="bg-amberwarm-50/75 border border-amberwarm-100 rounded-2xl p-3.5 sm:p-4 space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                              <h3 class="text-xs font-bold uppercase tracking-wider text-amberwarm-700">Mise en place</h3>
+                              <span class="text-[11px] font-medium text-amberwarm-700 tabular-nums">${pendingMise} pendientes</span>
+                            </div>
+                            ${miseTasks.length ? `
+                              <ul class="space-y-1.5">
+                                ${miseTasks.map(m => `
+                                  <li class="flex items-start justify-between gap-2">
+                                    <button data-toggle-mise="${escapeHtml(m.key)}" type="button" class="flex-1 text-left flex items-start gap-2.5 p-1.5 rounded-xl hover:bg-amberwarm-100/50 transition">
+                                      <span class="check-box mt-0.5 ${m.done ? 'checked' : ''}">
+                                        ${m.done ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
+                                      </span>
+                                      <div class="min-w-0 flex-1">
+                                        <p class="text-sm ${m.done ? 'line-through text-ink-subtle' : 'text-ink'}">${escapeHtml(m.texto)}</p>
+                                        ${m.cantidad ? `<span class="inline-block mt-1 px-2 py-0.5 rounded-md bg-white/85 border border-amberwarm-100 text-[11px] font-semibold text-amberwarm-700 tabular-nums">${escapeHtml(m.cantidad)}</span>` : ''}
+                                      </div>
+                                    </button>
+                                    ${m.isCustom ? `
+                                      <button data-delete-custom-mise="${escapeHtml(r.id)}" data-mise-id="${escapeHtml(m.customId)}" type="button" aria-label="Eliminar tarea"
+                                        class="p-1.5 text-amberwarm-700/70 hover:text-red-600 transition">&times;</button>
+                                    ` : ''}
+                                  </li>
+                                `).join('')}
+                              </ul>
+                            ` : `<p class="text-xs text-amberwarm-700/80">Sin tareas previas aún. Añade aquí lo que quieras dejar preparado con su peso o cantidad.</p>`}
+
+                            <form data-add-mise-form="${escapeHtml(r.id)}" class="flex flex-wrap sm:flex-nowrap gap-2 pt-1">
+                              <input name="texto" type="text" required placeholder="Nueva tarea (ej. Picar cebolla, marinar pollo…)"
+                                class="flex-1 min-w-[160px] px-3 py-2 rounded-xl bg-surface border border-amberwarm-100 text-xs text-ink" />
+                              <input name="cantidad" type="text" placeholder="Peso / cant. (ej. 200 g)"
+                                class="w-full sm:w-40 px-3 py-2 rounded-xl bg-surface border border-amberwarm-100 text-xs text-ink" />
+                              <button type="submit" class="px-3.5 py-2 rounded-xl bg-amberwarm-600 hover:bg-amberwarm-700 text-white text-xs font-semibold transition shrink-0">+ Añadir</button>
+                            </form>
+                          </div>
                         </div>
-                      </div>
+                      ` : ''}
                     </div>
                   `;
                 }).join('')}
               </div>
             ` : `
-              <div class="bg-surface border border-hairline rounded-3xl p-9 text-center shadow-soft">
+              <div class="bg-surface border border-hairline rounded-3xl p-8 text-center shadow-soft">
                 <p class="font-serif text-xl font-semibold text-ink">Todavía no has planificado recetas</p>
-                <p class="text-sm text-ink-muted mt-1">Añade alguna receta a "Este mes" para generar automáticamente la lista de la compra.</p>
+                <p class="text-sm text-ink-muted mt-1">Añade alguna receta desde la lista de abajo o desde el Recetario.</p>
               </div>
             `}
 
-            <!-- Mise en place consolidated checklist -->
-            ${aggregatedMise.length ? `
-              <section class="bg-amberwarm-50/80 border border-amberwarm-100 rounded-3xl p-5 sm:p-6">
-                <h2 class="font-serif text-lg font-semibold text-ink">Agenda de preparación previa (Mise en place)</h2>
-                <p class="text-xs text-amberwarm-700 mt-0.5 mb-3">Tareas previas de tus recetas planificadas</p>
-                <ul class="space-y-2">
-                  ${aggregatedMise.map(m => `
-                    <li>
-                      <button data-toggle-mise="${escapeHtml(m.key)}" type="button" class="w-full text-left flex items-start gap-3 p-2.5 rounded-2xl hover:bg-amberwarm-100/50 transition">
-                        <span class="check-box mt-0.5 ${m.done ? 'checked' : ''}">
-                          ${m.done ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
-                        </span>
-                        <div class="min-w-0">
-                          <p class="text-sm ${m.done ? 'line-through text-ink-subtle' : 'text-ink'}">${escapeHtml(m.text)}</p>
-                          <span class="text-[11px] font-medium text-amberwarm-700">${escapeHtml(m.recipeTitle)}${m.fecha ? ` &middot; ${escapeHtml(formatHumanDate(m.fecha))}` : ''}</span>
-                        </div>
-                      </button>
-                    </li>
-                  `).join('')}
-                </ul>
-              </section>
-            ` : ''}
+            <!-- Add to Plan from Cookbook: Compact List + Search + Tag Filter -->
+            ${othersAll.length ? `
+              <section class="pt-2 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                  <h2 class="font-serif text-lg font-semibold text-ink">Añadir al plan desde tu recetario</h2>
+                  <div class="relative w-full sm:w-72">
+                    <svg class="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                    <input id="plan-add-search-input" type="search" value="${escapeHtml(ui.planAddSearch)}" placeholder="Buscar receta o ingrediente…"
+                      class="w-full pl-10 pr-4 py-2 rounded-2xl bg-surface border border-hairline text-xs sm:text-sm text-ink" />
+                  </div>
+                </div>
 
-            <!-- Quick Add from Rest of Recipes -->
-            ${others.length ? `
-              <section class="pt-2">
-                <h2 class="font-serif text-lg font-semibold text-ink mb-3">Añadir al plan desde tu recetario</h2>
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  ${others.map(r => `
-                    <div class="bg-surface border border-hairline rounded-2xl p-3.5 flex items-center justify-between gap-3">
-                      <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer min-w-0">
-                        <p class="text-sm font-semibold text-ink truncate">${escapeHtml(r.titulo)}</p>
-                        <p class="text-xs text-ink-muted">${STATUS_LABELS[r.estado]} &middot; ${r.tiempo_total_min} min &middot; ${r.raciones_base} rac.</p>
-                      </div>
-                      <button data-toggle-plan="${escapeHtml(r.id)}" type="button"
-                        class="shrink-0 px-3 py-2 rounded-xl bg-terracotta-50 hover:bg-terracotta-100 text-terracotta-700 text-xs font-semibold transition">
-                        + Planificar
+                ${otherTags.length ? `
+                  <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <button data-plan-add-tag="" type="button" class="shrink-0 text-xs font-semibold px-3 py-1 rounded-full border transition ${!ui.planAddTag ? 'bg-ink text-white border-ink' : 'bg-surface border-hairline text-ink-muted hover:text-ink'}">Todas</button>
+                    ${otherTags.map(tag => `
+                      <button data-plan-add-tag="${escapeHtml(tag)}" type="button" class="shrink-0 text-xs font-medium px-3 py-1 rounded-full border transition ${ui.planAddTag === tag ? 'bg-terracotta-500 text-white border-terracotta-500' : 'bg-surface border-hairline text-ink-muted hover:text-ink'}">
+                        #${escapeHtml(tag)}
                       </button>
-                    </div>
-                  `).join('')}
+                    `).join('')}
+                  </div>
+                ` : ''}
+
+                <div class="bg-surface border border-hairline rounded-3xl overflow-hidden shadow-soft divide-y divide-hairline/70">
+                  ${othersFiltered.length ? othersFiltered.map(r => {
+                    const fb = getFallbackImageDataUrl(r.titulo);
+                    return `
+                      <div class="px-3.5 sm:px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-canvas/50 transition-colors">
+                        <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer flex items-center gap-3 min-w-0 flex-1">
+                          <img src="${escapeHtml(r.imagen_url || fb)}" alt="${escapeHtml(r.titulo)}" loading="lazy"
+                            onerror="this.onerror=null;this.src='${fb}'"
+                            class="w-10 h-10 rounded-xl object-cover bg-sand shrink-0" />
+                          <div class="min-w-0 flex-1">
+                            <p class="text-sm font-semibold text-ink truncate">${escapeHtml(r.titulo)}</p>
+                            <p class="text-[11px] text-ink-muted truncate">${r.tiempo_total_min} min &middot; ${r.raciones_base} rac.${r.thermomix_tm5?.pasos?.length ? ' · TM5' : ''}${r.etiquetas.length ? ` · ${r.etiquetas.slice(0, 2).map(t => `#${t}`).join(' ')}` : ''}</p>
+                          </div>
+                        </div>
+                        <button data-toggle-plan="${escapeHtml(r.id)}" type="button"
+                          class="shrink-0 px-3 py-1.5 rounded-xl bg-terracotta-50 hover:bg-terracotta-500 hover:text-white text-terracotta-700 text-xs font-semibold transition">
+                          + Plan
+                        </button>
+                      </div>
+                    `;
+                  }).join('') : `
+                    <div class="p-6 text-center text-xs text-ink-muted">No hay recetas que coincidan con tu búsqueda o etiqueta.</div>
+                  `}
                 </div>
               </section>
             ` : ''}
@@ -2262,53 +2796,28 @@
         `;
       }
 
-      /* -------------------- VIEW 3: LISTA DE LA COMPRA -------------------- */
+      /* -------------------- VIEW 3: LISTA DE LA COMPRA (POR SÚPER, SIN SECCIONES) -------------------- */
       function renderShoppingView() {
+        const activeHouse = getActiveHouse();
+        const houseSupermarkets = getHouseSupermarkets(activeHouse);
         const { items, plannedRecipes } = computeShoppingList();
-        const hidePantry = state.uiPrefs.hidePantryInShopping;
-        const groupBy = state.uiPrefs.shoppingGroupBy || 'tienda';
 
-        const visibleItems = hidePantry ? items.filter(i => !i.inPantry) : items;
-        const hiddenPantryCount = items.filter(i => i.inPantry).length;
-        const checkedCount = visibleItems.filter(i => i.checked).length;
-        const totalCount = visibleItems.length;
-        const pct = totalCount ? Math.round((checkedCount / totalCount) * 100) : 0;
-
-        // Grouping
-        let groups = [];
-        if (groupBy === 'tienda') {
-          STORE_CATEGORIES.forEach(cat => {
-            const catItems = visibleItems
-              .filter(i => i.tienda_categoria === cat)
-              .sort((a, b) => Number(a.checked) - Number(b.checked) || a.nombre.localeCompare(b.nombre, 'es'));
-            if (catItems.length) {
-              groups.push({ title: cat, meta: STORE_META[cat], items: catItems });
-            }
-          });
-        } else {
-          // Group by recipe (show each recipe's exact scaled contribution)
-          plannedRecipes.forEach(r => {
-            const rItems = visibleItems
-              .filter(i => i.sources.some(s => s.recipeId === r.id))
-              .map(i => {
-                const src = i.sources.find(s => s.recipeId === r.id);
-                return {
-                  ...i,
-                  cantidad: src ? src.cantidad : i.cantidad,
-                  unidad: src ? src.unidad : i.unidad,
-                  sources: src ? [src] : i.sources
-                };
-              })
-              .sort((a, b) => Number(a.checked) - Number(b.checked) || a.nombre.localeCompare(b.nombre, 'es'));
-            if (rItems.length) {
-              groups.push({ title: `${r.titulo} (${r.raciones_planificadas} rac.)`, meta: null, items: rItems });
-            }
-          });
-          const extras = visibleItems.filter(i => i.isExtra);
-          if (extras.length) {
-            groups.push({ title: 'Extras añadidos a mano', meta: null, items: extras });
-          }
+        // Pick active supermarket tab (default: first supermarket of active house)
+        let activeSupId = state.uiPrefs.selectedSupermarket;
+        if (!activeSupId || !houseSupermarkets.some(s => s.id === activeSupId)) {
+          activeSupId = houseSupermarkets[0]?.id || ANY_SUPERMARKET;
         }
+        const activeSupObj = houseSupermarkets.find(s => s.id === activeSupId);
+        const activeSupName = activeSupObj ? activeSupObj.nombre : 'Todos o cualquiera';
+
+        // Items visible for this supermarket = assigned specifically to it OR assigned to "Todos o cualquiera"
+        const supItems = items
+          .filter(i => i.supermarketId === activeSupId || i.supermarketId === ANY_SUPERMARKET)
+          .sort((a, b) => Number(a.checked) - Number(b.checked) || a.displayName.localeCompare(b.displayName, 'es'));
+
+        const checkedCount = supItems.filter(i => i.checked).length;
+        const totalCount = supItems.length;
+        const pct = totalCount ? Math.round((checkedCount / totalCount) * 100) : 0;
 
         return `
           <section class="animate-fade-up space-y-5">
@@ -2317,15 +2826,18 @@
               <div>
                 <h1 class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink">Lista de la compra</h1>
                 <p class="text-sm text-ink-muted mt-1">
-                  ${plannedRecipes.length
-                    ? `Calculada automáticamente para ${plannedRecipes.length} ${plannedRecipes.length === 1 ? 'receta planificada' : 'recetas planificadas'}. Los ingredientes comunes se suman solos.`
-                    : 'Planifica alguna receta en "Este mes" o añade productos manualmente.'}
+                  Elige tu supermercado: verás lo asignado a ese súper más lo de <strong>Todos o cualquiera</strong>.
                 </p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex flex-wrap items-center gap-2">
+                ${state.houses.length > 1 ? `
+                  <select data-change-active-house aria-label="Casa activa" class="px-3 py-2.5 rounded-xl bg-surface border border-hairline text-xs font-semibold text-ink">
+                    ${state.houses.map(h => `<option value="${escapeHtml(h)}" ${h === activeHouse ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
+                  </select>
+                ` : ''}
                 <button id="copy-shopping-btn" type="button" class="px-3.5 py-2.5 rounded-xl bg-surface border border-hairline hover:bg-sand text-xs font-semibold text-ink flex items-center gap-1.5 transition">
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                  <span>Copiar lista</span>
+                  <span>Copiar ${escapeHtml(activeSupName)}</span>
                 </button>
                 ${checkedCount > 0 ? `
                   <button id="clear-checked-shopping-btn" type="button" class="px-3.5 py-2.5 rounded-xl bg-sand hover:bg-hairline text-xs font-semibold text-ink transition">
@@ -2335,137 +2847,128 @@
               </div>
             </div>
 
-            <!-- Planned Recipes Visual Strip -->
-            ${plannedRecipes.length ? `
-              <div class="flex items-center gap-2.5 overflow-x-auto no-scrollbar pb-0.5">
-                ${plannedRecipes.map(r => {
-                  const fb = getFallbackImageDataUrl(r.titulo);
-                  return `
-                    <button data-open-recipe="${escapeHtml(r.id)}" type="button"
-                      class="shrink-0 flex items-center gap-2.5 pr-3.5 pl-1.5 py-1.5 rounded-2xl bg-surface border border-hairline hover:border-terracotta-200 shadow-soft transition text-left">
-                      <img src="${escapeHtml(r.imagen_url || fb)}" alt="${escapeHtml(r.titulo)}"
-                        onerror="this.onerror=null;this.src='${fb}'"
-                        class="w-9 h-9 rounded-xl object-cover bg-sand shrink-0" />
-                      <div class="min-w-0 max-w-[170px]">
-                        <p class="text-xs font-semibold text-ink truncate">${escapeHtml(r.titulo)}</p>
-                        <p class="text-[11px] text-ink-subtle tabular-nums">${r.raciones_planificadas} rac.</p>
-                      </div>
-                    </button>
-                  `;
-                }).join('')}
-              </div>
-            ` : ''}
+            <!-- Supermarket Selector Pills (One list per supermarket) -->
+            <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+              ${houseSupermarkets.map(sup => {
+                const pending = items.filter(i => !i.checked && (i.supermarketId === sup.id || i.supermarketId === ANY_SUPERMARKET)).length;
+                const isSelected = sup.id === activeSupId;
+                return `
+                  <button data-select-supermarket="${escapeHtml(sup.id)}" type="button"
+                    class="shrink-0 px-4 py-2 rounded-2xl text-xs sm:text-sm font-semibold border transition-all flex items-center gap-2 ${
+                      isSelected
+                        ? 'bg-ink text-white border-ink shadow-sm'
+                        : 'bg-surface text-ink-muted border-hairline hover:border-ink-subtle hover:text-ink'
+                    }">
+                    <span>${escapeHtml(sup.nombre)}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[11px] tabular-nums ${isSelected ? 'bg-white/20 text-white' : 'bg-sand text-ink-subtle'}">${pending}</span>
+                  </button>
+                `;
+              }).join('')}
+              <button data-open-settings-section="supermarkets" type="button"
+                class="shrink-0 px-3 py-2 rounded-2xl text-xs font-semibold bg-sand/70 hover:bg-sand text-ink-muted transition">
+                + Súpers
+              </button>
+            </div>
 
-            <!-- Progress & Controls Bar -->
-            <div class="bg-surface border border-hairline rounded-3xl p-4 sm:p-5 shadow-soft space-y-4">
+            <!-- Progress bar for selected supermarket -->
+            <div class="bg-surface border border-hairline rounded-3xl p-4 sm:p-5 shadow-soft space-y-3">
               <div class="flex items-center justify-between gap-3">
                 <div>
-                  <span class="text-sm font-semibold text-ink tabular-nums">${checkedCount} de ${totalCount} en el carrito</span>
-                  ${hiddenPantryCount > 0 ? `<span class="text-xs text-olive-700 block sm:inline sm:ml-2">&middot; ${hiddenPantryCount} ya en tu despensa</span>` : ''}
+                  <span class="font-serif text-lg font-semibold text-ink">${escapeHtml(activeSupName)}</span>
+                  <span class="text-xs text-ink-muted ml-2 tabular-nums">${checkedCount} de ${totalCount} en el carrito</span>
                 </div>
                 <span class="text-sm font-bold text-olive-700 tabular-nums">${pct}%</span>
               </div>
               <div class="h-2 rounded-full bg-sand overflow-hidden">
                 <div class="h-full bg-olive-600 rounded-full transition-all duration-300" style="width: ${pct}%"></div>
               </div>
-
-              <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                <!-- Group toggle -->
-                <div class="inline-flex bg-canvas p-1 rounded-xl border border-hairline">
-                  <button data-shopping-group="tienda" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${groupBy === 'tienda' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'}">Por tienda</button>
-                  <button data-shopping-group="receta" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${groupBy === 'receta' ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted'}">Por receta</button>
-                </div>
-
-                <!-- Hide Pantry Toggle -->
-                <button id="toggle-hide-pantry-btn" type="button" class="inline-flex items-center gap-2 text-xs font-semibold text-ink-muted hover:text-ink">
-                  <span class="w-9 h-5 rounded-full transition-colors relative ${hidePantry ? 'bg-olive-600' : 'bg-hairline'}">
-                    <span class="w-4 h-4 rounded-full bg-white shadow-sm absolute top-0.5 transition-all ${hidePantry ? 'left-[18px]' : 'left-0.5'}"></span>
-                  </span>
-                  <span>Ocultar lo que tengo en despensa</span>
-                </button>
-              </div>
             </div>
 
-            <!-- Add Extra Item Inline Form -->
+            <!-- Add Extra Item Inline Form (with Format + Supermarket) -->
             <form id="add-extra-shopping-form" class="bg-surface border border-hairline rounded-2xl p-3 shadow-soft flex flex-wrap sm:flex-nowrap gap-2">
-              <input name="nombre" type="text" required placeholder="Añadir extra (ej. Papel de cocina, Huevos…)"
-                class="flex-1 min-w-[160px] px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
-              <div class="flex gap-2 w-full sm:w-auto">
+              <input name="nombre" type="text" required placeholder="Añadir producto (ej. Azúcar, Papel de cocina…)"
+                class="flex-1 min-w-[150px] px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
+              <div class="flex flex-wrap sm:flex-nowrap gap-2 w-full sm:w-auto">
                 <input name="cantidad" type="number" step="any" min="0.1" value="1" aria-label="Cantidad"
-                  class="w-20 px-2.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink tabular-nums" />
-                <select name="unidad" aria-label="Unidad" class="px-2.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink">
+                  class="w-16 px-2.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink tabular-nums" />
+                <select name="unidad" aria-label="Formato o unidad" class="px-2.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink">
                   <option value="ud">ud</option>
+                  <option value="kg">kg</option>
                   <option value="g">g</option>
+                  <option value="l">l</option>
                   <option value="ml">ml</option>
+                  <option value="bote">bote</option>
+                  <option value="lata">lata</option>
+                  <option value="paquete">paquete</option>
                 </select>
-                <select name="tienda_categoria" aria-label="Tienda" class="flex-1 sm:w-48 px-2.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink">
-                  ${STORE_CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}
+                <select name="supermarketId" aria-label="Supermercado" class="flex-1 sm:w-44 px-2.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink">
+                  <option value="${ANY_SUPERMARKET}">Todos o cualquiera</option>
+                  ${houseSupermarkets.map(s => `<option value="${escapeHtml(s.id)}" ${s.id === activeSupId ? 'selected' : ''}>${escapeHtml(s.nombre)}</option>`).join('')}
                 </select>
                 <button type="submit" class="px-4 py-2.5 rounded-xl bg-ink hover:bg-terracotta-600 text-white text-sm font-semibold transition shrink-0">+</button>
               </div>
             </form>
 
-            <!-- Shopping Groups -->
-            ${groups.length ? `
-              <div class="space-y-4">
-                ${groups.map(group => {
-                  const pendingInGroup = group.items.filter(i => !i.checked).length;
-                  return `
-                    <div class="bg-surface border border-hairline rounded-3xl overflow-hidden shadow-soft">
-                      <div class="px-5 py-3.5 bg-canvas/70 border-b border-hairline/80 flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-2.5 min-w-0">
-                          ${group.meta ? `<span class="w-2.5 h-2.5 rounded-full shrink-0 ${group.meta.dot}"></span>` : ''}
-                          <h2 class="font-serif text-base sm:text-lg font-semibold text-ink truncate">${escapeHtml(group.title)}</h2>
-                        </div>
-                        <span class="text-xs font-semibold text-ink-subtle tabular-nums shrink-0">${pendingInGroup} pend.</span>
-                      </div>
-
-                      <ul class="divide-y divide-hairline/60">
-                        ${group.items.map(item => `
-                          <li class="px-4 sm:px-5 py-3 flex items-start gap-3 transition-colors ${item.checked ? 'bg-canvas/45' : 'hover:bg-canvas/40'}">
-                            <button data-toggle-shop="${escapeHtml(item.key)}" data-is-extra="${item.isExtra ? '1' : '0'}" data-extra-id="${escapeHtml(item.extraId || '')}"
-                              type="button" class="flex-1 text-left flex items-start gap-3.5 min-w-0">
-                              <span class="check-box mt-0.5 ${item.checked ? 'checked' : ''}">
-                                ${item.checked ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
+            <!-- Flat Shopping List (No sections!) -->
+            ${supItems.length ? `
+              <div class="bg-surface border border-hairline rounded-3xl overflow-hidden shadow-soft">
+                <ul class="divide-y divide-hairline/60">
+                  ${supItems.map(item => {
+                    const isAny = item.supermarketId === ANY_SUPERMARKET;
+                    return `
+                      <li class="px-4 sm:px-5 py-3 flex items-start gap-3 transition-colors ${item.checked ? 'bg-canvas/45' : 'hover:bg-canvas/40'}">
+                        <button data-toggle-shop="${escapeHtml(item.key)}" data-is-extra="${item.isExtra ? '1' : '0'}" data-extra-id="${escapeHtml(item.extraId || '')}"
+                          type="button" class="flex-1 text-left flex items-start gap-3.5 min-w-0">
+                          <span class="check-box mt-0.5 ${item.checked ? 'checked' : ''}">
+                            ${item.checked ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
+                          </span>
+                          <div class="flex-1 min-w-0">
+                            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                              <span class="text-[15px] font-semibold ${item.checked ? 'line-through text-ink-subtle' : 'text-ink'}">
+                                ${escapeHtml(item.displayName)}
                               </span>
-                              <div class="flex-1 min-w-0">
-                                <div class="flex flex-wrap items-baseline justify-between gap-2">
-                                  <span class="text-[15px] font-semibold ${item.checked ? 'line-through text-ink-subtle' : 'text-ink'}">
-                                    ${escapeHtml(item.nombre)}
-                                  </span>
-                                  <span class="text-sm font-bold tabular-nums px-2.5 py-0.5 rounded-lg ${item.checked ? 'bg-sand text-ink-subtle' : 'bg-terracotta-50 text-terracotta-700'}">
-                                    ${escapeHtml(formatQty(item.cantidad, item.unidad))}
-                                  </span>
-                                </div>
+                              <span class="text-sm font-bold tabular-nums px-2.5 py-0.5 rounded-lg ${item.checked ? 'bg-sand text-ink-subtle' : 'bg-terracotta-50 text-terracotta-700'}">
+                                ${escapeHtml(formatQty(item.cantidad, item.unidad))}
+                              </span>
+                            </div>
 
-                                <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
-                                  ${item.inPantry ? `<span class="px-1.5 py-0.5 rounded-md bg-olive-50 text-olive-700 border border-olive-100 font-semibold text-[11px]">Ya tienes en despensa</span>` : ''}
-                                  ${item.sources.length > 1 ? `
-                                    <span class="px-1.5 py-0.5 rounded-md bg-amberwarm-50 text-amberwarm-700 font-semibold text-[11px]">Sumado (${item.sources.length} recetas)</span>
-                                  ` : ''}
-                                  <span class="truncate">
-                                    ${item.sources.map(s => `${escapeHtml(s.recipeTitle.split(' ').slice(0, 3).join(' '))}${item.sources.length > 1 ? ` (${escapeHtml(formatQty(s.cantidad, s.unidad))})` : ''}`).join(' + ')}
-                                  </span>
-                                </div>
-                              </div>
-                            </button>
+                            <div class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-muted">
+                              ${isAny
+                                ? `<span class="px-1.5 py-0.5 rounded-md bg-sand text-ink-muted font-semibold text-[10px]">Cualquiera</span>`
+                                : `<span class="px-1.5 py-0.5 rounded-md bg-olive-50 text-olive-700 font-semibold text-[10px]">${escapeHtml(activeSupName)}</span>`
+                              }
+                              ${item.sources.length > 1 ? `
+                                <span class="px-1.5 py-0.5 rounded-md bg-amberwarm-50 text-amberwarm-700 font-semibold text-[11px]">Sumado (${item.sources.length})</span>
+                              ` : ''}
+                              <span class="truncate">
+                                ${item.sources.map(s => `${escapeHtml(s.recipeTitle.split(' ').slice(0, 3).join(' '))}`).join(' + ')}
+                              </span>
+                            </div>
+                          </div>
+                        </button>
 
-                            ${item.isExtra ? `
-                              <button data-remove-extra="${escapeHtml(item.extraId)}" type="button" aria-label="Eliminar extra"
-                                class="p-1.5 text-ink-subtle hover:text-red-600 transition">&times;</button>
-                            ` : ''}
-                          </li>
-                        `).join('')}
-                      </ul>
-                    </div>
-                  `;
-                }).join('')}
+                        <div class="flex items-center gap-1 shrink-0">
+                          <select data-shop-reassign-sup="${escapeHtml(item.key)}" data-is-extra="${item.isExtra ? '1' : '0'}" data-extra-id="${escapeHtml(item.extraId || '')}" data-plan-keys="${escapeHtml((item.planKeys || []).join(','))}"
+                            aria-label="Cambiar supermercado"
+                            class="hidden sm:block px-2 py-1 rounded-lg bg-canvas border border-hairline text-[11px] font-medium text-ink-muted max-w-[125px]">
+                            <option value="${ANY_SUPERMARKET}" ${isAny ? 'selected' : ''}>Cualquiera</option>
+                            ${houseSupermarkets.map(s => `<option value="${escapeHtml(s.id)}" ${s.id === item.supermarketId ? 'selected' : ''}>${escapeHtml(s.nombre)}</option>`).join('')}
+                          </select>
+                          ${item.isExtra ? `
+                            <button data-remove-extra="${escapeHtml(item.extraId)}" type="button" aria-label="Eliminar extra"
+                              class="p-1.5 text-ink-subtle hover:text-red-600 transition">&times;</button>
+                          ` : ''}
+                        </div>
+                      </li>
+                    `;
+                  }).join('')}
+                </ul>
               </div>
             ` : `
               <div class="bg-surface border border-hairline rounded-3xl p-10 text-center shadow-soft">
-                <p class="font-serif text-xl font-semibold text-ink">Tu lista está vacía</p>
+                <p class="font-serif text-xl font-semibold text-ink">Nada pendiente en ${escapeHtml(activeSupName)}</p>
                 <p class="text-sm text-ink-muted mt-1">
-                  ${hiddenPantryCount > 0 ? 'Todo lo que necesitas ya lo tienes en tu despensa.' : 'Marca recetas como "Este mes" para generar la lista aquí.'}
+                  ${plannedRecipes.length ? 'Todos los ingredientes de tus recetas planificadas están en despensa o asignados a otro súper.' : 'Marca recetas en Planificación o añade productos manualmente arriba.'}
                 </p>
               </div>
             `}
@@ -2473,15 +2976,24 @@
         `;
       }
 
-      /* -------------------- VIEW 4: DESPENSA -------------------- */
+      /* -------------------- VIEW 4: DESPENSA (POR UBICACIONES DE LA CASA) -------------------- */
       function renderPantryView() {
+        const activeHouse = getActiveHouse();
+        const houseLocations = getHouseLocations(activeHouse);
         const q = ui.pantrySearch.trim().toLowerCase();
-        const filtered = state.pantry
-          .filter(p => !q || p.nombre.toLowerCase().includes(q) || (p.categoria || '').toLowerCase().includes(q))
+        const locFilter = ui.pantryLocationFilter || '';
+
+        const housePantry = state.pantry.filter(p => !p.casa || p.casa === activeHouse);
+        const filtered = housePantry
+          .filter(p => {
+            if (locFilter && (p.ubicacion || '') !== locFilter) return false;
+            if (q && !p.nombre.toLowerCase().includes(q) && !(p.ubicacion || '').toLowerCase().includes(q) && !(p.nota || '').toLowerCase().includes(q)) return false;
+            return true;
+          })
           .sort((a, b) => Number(b.tiene) - Number(a.tiene) || a.nombre.localeCompare(b.nombre, 'es'));
 
         // Suggest common ingredients from recipes not yet in pantry
-        const existingKeys = new Set(state.pantry.map(p => normalizeIngredientKey(p.nombre)));
+        const existingKeys = new Set(housePantry.map(p => normalizeIngredientKey(p.nombre)));
         const suggestions = [];
         const seenSugg = new Set();
         state.recipes.forEach(r => {
@@ -2489,33 +3001,66 @@
             const k = normalizeIngredientKey(ing.nombre);
             if (!existingKeys.has(k) && !seenSugg.has(k)) {
               seenSugg.add(k);
-              suggestions.push({ nombre: ing.nombre, categoria: ing.tienda_categoria });
+              suggestions.push({ nombre: ing.nombre, ubicacion: inferDefaultLocation(ing.nombre, ing.tienda_categoria) });
             }
           });
         });
 
-        const availableCount = state.pantry.filter(p => p.tiene).length;
+        const availableCount = housePantry.filter(p => p.tiene).length;
 
         return `
           <section class="animate-fade-up space-y-5">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
                 <h1 class="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-ink">Despensa</h1>
-                <p class="text-sm text-ink-muted mt-1">Marca lo que ya tienes en casa para verlo reflejado en tus recetas y lista de la compra.</p>
+                <p class="text-sm text-ink-muted mt-1">Organizada por ubicaciones de <strong>${escapeHtml(activeHouse)}</strong> para revisarla de un vistazo.</p>
               </div>
-              <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-olive-50 text-olive-700 border border-olive-100 self-start sm:self-auto tabular-nums">
-                ${availableCount} disponibles en casa
-              </span>
+              <div class="flex items-center gap-2 self-start sm:self-auto">
+                ${state.houses.length > 1 ? `
+                  <select data-change-active-house aria-label="Casa activa" class="px-3 py-1.5 rounded-xl bg-surface border border-hairline text-xs font-semibold text-ink">
+                    ${state.houses.map(h => `<option value="${escapeHtml(h)}" ${h === activeHouse ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
+                  </select>
+                ` : ''}
+                <span class="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-full bg-olive-50 text-olive-700 border border-olive-100 tabular-nums">
+                  ${availableCount} en casa
+                </span>
+              </div>
+            </div>
+
+            <!-- Location Filter Pills -->
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              <button data-pantry-loc-filter="" type="button"
+                class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
+                  !locFilter ? 'bg-ink text-white border-ink shadow-sm' : 'bg-surface border-hairline text-ink-muted hover:text-ink'
+                }">
+                Todas <span class="opacity-75 tabular-nums">${housePantry.length}</span>
+              </button>
+              ${houseLocations.map(loc => {
+                const count = housePantry.filter(p => p.ubicacion === loc.nombre).length;
+                const active = locFilter === loc.nombre;
+                return `
+                  <button data-pantry-loc-filter="${escapeHtml(loc.nombre)}" type="button"
+                    class="shrink-0 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
+                      active ? 'bg-olive-600 text-white border-olive-600 shadow-sm' : 'bg-surface border-hairline text-ink-muted hover:text-ink'
+                    }">
+                    ${escapeHtml(loc.nombre)} <span class="opacity-75 tabular-nums">${count}</span>
+                  </button>
+                `;
+              }).join('')}
+              <button data-open-settings-section="locations" type="button"
+                class="shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold bg-sand/70 hover:bg-sand text-ink-muted transition">
+                ⚙ Ubicaciones
+              </button>
             </div>
 
             <!-- Add Pantry Item Form -->
             <form id="add-pantry-form" class="bg-surface border border-hairline rounded-3xl p-4 shadow-soft grid grid-cols-1 sm:grid-cols-12 gap-2.5">
               <input name="nombre" type="text" required placeholder="Ingrediente (ej. Ajo, Sal marina, Arroz…)"
                 class="sm:col-span-4 px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
-              <select name="categoria" class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink">
-                ${STORE_CATEGORIES.map(c => `<option value="${escapeHtml(c)}" ${c === 'Especias/Despensa' ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+              <select name="ubicacion" aria-label="Ubicación" class="sm:col-span-3 px-3 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink">
+                ${houseLocations.map(l => `<option value="${escapeHtml(l.nombre)}" ${l.nombre === locFilter ? 'selected' : ''}>${escapeHtml(l.nombre)}</option>`).join('')}
               </select>
-              <input name="nota" type="text" placeholder="Nota (ej. 1 bote)"
+              <input name="nota" type="text" placeholder="Nota (ej. 1 bote, abierto)"
                 class="sm:col-span-3 px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
               <button type="submit" class="sm:col-span-2 py-2.5 px-4 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-sm font-semibold transition">
                 Añadir
@@ -2528,7 +3073,7 @@
                 <p class="text-xs font-semibold text-ink-subtle mb-2">Añadir rápido desde tus recetas:</p>
                 <div class="flex items-center sm:flex-wrap gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar pb-1">
                   ${suggestions.slice(0, 10).map(s => `
-                    <button data-quick-pantry="${escapeHtml(s.nombre)}" data-quick-cat="${escapeHtml(s.categoria)}" type="button"
+                    <button data-quick-pantry="${escapeHtml(s.nombre)}" data-quick-loc="${escapeHtml(locFilter || s.ubicacion)}" type="button"
                       class="shrink-0 text-xs font-medium px-3 py-1.5 rounded-xl bg-surface border border-hairline hover:border-olive-600 hover:text-olive-700 transition">
                       + ${escapeHtml(s.nombre)}
                     </button>
@@ -2540,33 +3085,40 @@
             <!-- Search Pantry -->
             <div class="relative">
               <svg class="w-4 h-4 text-ink-subtle absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input id="pantry-search-input" type="search" value="${escapeHtml(ui.pantrySearch)}" placeholder="Filtrar despensa…"
+              <input id="pantry-search-input" type="search" value="${escapeHtml(ui.pantrySearch)}" placeholder="Buscar en tu despensa…"
                 class="w-full pl-10 pr-4 py-2.5 rounded-2xl bg-surface border border-hairline text-sm text-ink" />
             </div>
 
             <!-- Pantry List -->
             <div class="bg-surface border border-hairline rounded-3xl overflow-hidden shadow-soft divide-y divide-hairline/70">
               ${filtered.length ? filtered.map(item => `
-                <div class="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3">
-                  <button data-toggle-pantry="${escapeHtml(item.id)}" type="button" class="flex-1 text-left flex items-center gap-3.5 min-w-0">
+                <div class="px-4 sm:px-5 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5">
+                  <button data-toggle-pantry="${escapeHtml(item.id)}" type="button" class="flex-1 text-left flex items-center gap-3 min-w-[160px]">
                     <span class="w-10 h-6 rounded-full transition-colors relative shrink-0 ${item.tiene ? 'bg-olive-600' : 'bg-hairline'}">
                       <span class="w-5 h-5 rounded-full bg-white shadow-sm absolute top-0.5 transition-all ${item.tiene ? 'left-[18px]' : 'left-0.5'}"></span>
                     </span>
                     <div class="min-w-0">
                       <p class="text-sm font-semibold ${item.tiene ? 'text-ink' : 'text-ink-subtle line-through'} truncate">${escapeHtml(item.nombre)}</p>
-                      <p class="text-xs text-ink-muted truncate">${escapeHtml(item.categoria || 'Especias/Despensa')}${item.nota ? ` &middot; ${escapeHtml(item.nota)}` : ''}</p>
+                      <p class="text-xs text-ink-muted truncate">${item.nota ? escapeHtml(item.nota) : (item.tiene ? 'Disponible' : 'Agotado')}</p>
                     </div>
                   </button>
-                  <div class="flex items-center gap-2 shrink-0">
-                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded-lg ${item.tiene ? 'bg-olive-50 text-olive-700' : 'bg-sand text-ink-subtle'}">
-                      ${item.tiene ? 'Tengo' : 'Agotado'}
-                    </span>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <select data-pantry-set-location="${escapeHtml(item.id)}" aria-label="Ubicación"
+                      class="px-2.5 py-1.5 rounded-xl bg-canvas border border-hairline text-xs font-medium text-ink max-w-[145px]">
+                      ${houseLocations.map(l => `<option value="${escapeHtml(l.nombre)}" ${l.nombre === item.ubicacion ? 'selected' : ''}>${escapeHtml(l.nombre)}</option>`).join('')}
+                    </select>
+                    ${!item.tiene ? `
+                      <button data-pantry-to-shop="${escapeHtml(item.id)}" type="button" title="Añadir a la lista de la compra"
+                        class="px-2.5 py-1.5 rounded-xl bg-terracotta-50 hover:bg-terracotta-500 hover:text-white text-terracotta-700 text-xs font-semibold transition">
+                        + Compra
+                      </button>
+                    ` : ''}
                     <button data-delete-pantry="${escapeHtml(item.id)}" type="button" aria-label="Eliminar de despensa"
                       class="w-8 h-8 rounded-xl hover:bg-red-50 text-ink-subtle hover:text-red-600 flex items-center justify-center transition">&times;</button>
                   </div>
                 </div>
               `).join('') : `
-                <div class="p-8 text-center text-sm text-ink-muted">No hay productos en tu despensa.</div>
+                <div class="p-8 text-center text-sm text-ink-muted">No hay productos${locFilter ? ` en "${escapeHtml(locFilter)}"` : ' en tu despensa'}.</div>
               `}
             </div>
           </section>
@@ -3107,8 +3659,117 @@
         });
       }
 
-      /* -------------------- SETTINGS & n8n WEBHOOK MODAL -------------------- */
-      function openSettingsModal() {
+      /* -------------------- NETFLIX-STYLE PROFILE SWITCHER MODAL -------------------- */
+      function openProfileSwitcherModal() {
+        const activeProf = getActiveProfile();
+        showModal(`
+          <div class="px-5 sm:px-6 py-4 border-b border-hairline flex items-center justify-between gap-2 shrink-0">
+            <div>
+              <h2 class="font-serif text-2xl font-semibold text-ink">¿Quién cocina hoy?</h2>
+              <p class="text-xs text-ink-muted mt-0.5">Las recetas se comparten; cada perfil conserva su plan, compra y despensa.</p>
+            </div>
+            <button data-close-modal type="button" aria-label="Cerrar" class="w-9 h-9 rounded-xl hover:bg-sand text-ink-muted flex items-center justify-center text-xl">&times;</button>
+          </div>
+
+          <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
+            <!-- Big Netflix-style Avatar Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+              ${state.profiles.map(p => {
+                const isActive = p.id === activeProf.id;
+                const initials = (p.nombre || 'U').trim().split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
+                return `
+                  <div class="relative group rounded-3xl p-4 border-2 transition-all flex flex-col items-center text-center ${
+                    isActive
+                      ? 'bg-canvas border-ink shadow-lifted'
+                      : 'bg-surface border-hairline hover:border-ink-subtle hover:shadow-soft'
+                  }">
+                    ${state.profiles.length > 1 ? `
+                      <button type="button" data-delete-profile="${escapeHtml(p.id)}" title="Eliminar perfil" aria-label="Eliminar perfil"
+                        class="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-surface/90 hover:bg-red-50 text-ink-subtle hover:text-red-600 flex items-center justify-center text-sm opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition">&times;</button>
+                    ` : ''}
+                    <button type="button" data-pick-profile="${escapeHtml(p.id)}" class="flex flex-col items-center w-full focus:outline-none">
+                      <span class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl text-white font-serif text-2xl sm:text-3xl font-bold flex items-center justify-center shadow-sm transition-transform group-hover:scale-105" style="background:${escapeHtml(p.color || '#C85535')}">
+                        ${escapeHtml(initials)}
+                      </span>
+                      <span class="mt-2.5 font-semibold text-sm sm:text-base text-ink truncate max-w-full">${escapeHtml(p.nombre)}</span>
+                      <span class="text-[11px] text-ink-muted truncate max-w-full">${escapeHtml(p.casa || state.houses[0])}</span>
+                      ${isActive ? `<span class="mt-1.5 px-2 py-0.5 rounded-full bg-ink text-white text-[10px] font-bold">Activo</span>` : ''}
+                    </button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <!-- Add New Profile Form -->
+            <form id="add-profile-form" class="p-4 rounded-2xl bg-canvas border border-hairline space-y-3">
+              <h3 class="font-serif text-base font-semibold text-ink">Añadir perfil familiar</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <input name="nombre" type="text" required placeholder="Nombre (ej. Patri, Santi…)"
+                  class="px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink" />
+                <select name="casa" aria-label="Casa habitual" class="px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink">
+                  ${state.houses.map(h => `<option value="${escapeHtml(h)}">${escapeHtml(h)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-1.5" id="profile-color-picker">
+                  ${PROFILE_COLORS.map((col, i) => `
+                    <label class="cursor-pointer">
+                      <input type="radio" name="color" value="${col}" ${i === (state.profiles.length % PROFILE_COLORS.length) ? 'checked' : ''} class="sr-only peer" />
+                      <span class="block w-7 h-7 rounded-full border-2 border-transparent peer-checked:border-ink peer-checked:scale-110 transition" style="background:${col}"></span>
+                    </label>
+                  `).join('')}
+                </div>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-ink hover:bg-terracotta-600 text-white text-xs font-semibold transition">
+                  + Crear y usar
+                </button>
+              </div>
+            </form>
+          </div>
+        `, 'max-w-lg');
+
+        document.querySelectorAll('[data-pick-profile]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            switchActiveProfile(btn.dataset.pickProfile);
+            closeModal();
+          });
+        });
+
+        document.querySelectorAll('[data-delete-profile]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.deleteProfile;
+            if (state.profiles.length <= 1) return;
+            state.profiles = state.profiles.filter(p => p.id !== id);
+            delete state.profileData[id];
+            if (state.activeProfileId === id) {
+              switchActiveProfile(state.profiles[0].id);
+            } else {
+              saveState();
+            }
+            await syncConfigToServer();
+            openProfileSwitcherModal();
+            showToast('Perfil eliminado.');
+          });
+        });
+
+        document.getElementById('add-profile-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const nombre = String(fd.get('nombre') || '').trim();
+          if (!nombre) return;
+          const color = String(fd.get('color') || PROFILE_COLORS[0]);
+          const casa = String(fd.get('casa') || state.houses[0]);
+          const newProf = { id: uid('prof'), nombre, color, casa };
+          state.profiles.push(newProf);
+          saveState();
+          await syncConfigToServer();
+          switchActiveProfile(newProf.id);
+          closeModal();
+        });
+      }
+
+      /* -------------------- SETTINGS & HOUSEHOLD / n8n MODAL -------------------- */
+      function openSettingsModal(focusSection = '') {
+        const activeProf = getActiveProfile();
         const schemaPreview = `{
   "titulo": "string",
   "url_origen": "string",
@@ -3126,32 +3787,44 @@
 
         showModal(`
           <div class="px-5 sm:px-6 py-4 border-b border-hairline flex items-center justify-between gap-2 shrink-0">
-            <h2 class="font-serif text-xl font-semibold text-ink">Ajustes y Webhook n8n</h2>
+            <h2 class="font-serif text-xl font-semibold text-ink">Ajustes</h2>
             <button data-close-modal type="button" aria-label="Cerrar" class="w-9 h-9 rounded-xl hover:bg-sand text-ink-muted flex items-center justify-center text-xl">&times;</button>
           </div>
 
           <div class="p-5 sm:p-6 overflow-y-auto flex-1 space-y-6">
-            <!-- Profile & Shared VPS Sync -->
+            <!-- 1. Active Profile & Shared VPS Sync -->
             <form id="profile-config-form" class="p-4 rounded-2xl bg-canvas border border-hairline space-y-3">
               <div class="flex items-center justify-between gap-2">
-                <div>
-                  <h3 class="font-serif text-base font-semibold text-ink">Perfil y sincronización</h3>
-                  <p class="text-xs text-ink-muted mt-0.5">
-                    ${server.connected
-                      ? 'Conectado al servidor compartido: las recetas se comparten entre todos; tu plan, compra y despensa son privados en este móvil.'
-                      : 'Modo local (este dispositivo). Al abrirlo desde tu VPS se sincronizará automáticamente.'}
-                  </p>
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-9 h-9 rounded-xl text-white text-sm font-bold flex items-center justify-center shrink-0" style="background:${escapeHtml(activeProf.color || '#C85535')}">
+                    ${escapeHtml((activeProf.nombre || 'U').slice(0, 2).toUpperCase())}
+                  </span>
+                  <div class="min-w-0">
+                    <h3 class="font-serif text-base font-semibold text-ink truncate">Perfil: ${escapeHtml(activeProf.nombre)}</h3>
+                    <p class="text-[11px] text-ink-muted truncate">
+                      ${server.connected ? 'Conectado al VPS compartido' : 'Modo local (sin servidor)'} &middot; ${escapeHtml(activeProf.casa || state.houses[0])}
+                    </p>
+                  </div>
                 </div>
-                ${server.connected ? `<button id="manual-sync-btn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-olive-50 hover:bg-olive-100 text-olive-700 border border-olive-100 text-xs font-semibold transition">Sincronizar</button>` : ''}
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button id="settings-switch-profile-btn" type="button" class="px-3 py-1.5 rounded-xl bg-surface border border-hairline hover:bg-sand text-xs font-semibold text-ink transition">Cambiar</button>
+                  ${server.connected ? `<button id="manual-sync-btn" type="button" class="px-3 py-1.5 rounded-xl bg-olive-50 hover:bg-olive-100 text-olive-700 border border-olive-100 text-xs font-semibold transition">Sincronizar</button>` : ''}
+                </div>
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <div>
-                  <label class="block text-xs font-semibold text-ink mb-1">Tu nombre (para recetas que añadas)</label>
-                  <input name="nombre" type="text" value="${escapeHtml(state.userProfile.nombre)}" placeholder="Ej. Juan, Marta…"
+                  <label class="block text-xs font-semibold text-ink mb-1">Nombre del perfil activo</label>
+                  <input name="nombre" type="text" value="${escapeHtml(activeProf.nombre)}" placeholder="Ej. Juanjo, Patri…"
                     class="w-full px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink" />
                 </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink mb-1">Casa por defecto de este perfil</label>
+                  <select name="casa" class="w-full px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink">
+                    ${state.houses.map(h => `<option value="${escapeHtml(h)}" ${h === (activeProf.casa || state.houses[0]) ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
+                  </select>
+                </div>
                 ${server.pinRequired ? `
-                  <div>
+                  <div class="sm:col-span-2">
                     <label class="block text-xs font-semibold text-ink mb-1">Código familiar (PIN)</label>
                     <input name="pin" type="password" value="${escapeHtml(state.userProfile.pin)}" placeholder="••••"
                       class="w-full px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink" />
@@ -3161,53 +3834,132 @@
               <button type="submit" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-terracotta-600 text-white text-xs font-semibold transition">Guardar perfil</button>
             </form>
 
-            <!-- n8n Webhook Config -->
-            <form id="n8n-config-form" class="space-y-3.5">
+            <!-- 2. Casas -->
+            <div id="settings-houses" class="p-4 rounded-2xl bg-canvas border border-hairline space-y-3">
               <div>
-                <h3 class="font-serif text-base font-semibold text-ink">Conexión con n8n</h3>
-                <p class="text-xs text-ink-muted mt-0.5">Al pegar un enlace de Instagram, YouTube o web, Fogón hará un <code class="bg-sand px-1 py-0.5 rounded">POST</code> con <code class="bg-sand px-1 py-0.5 rounded">{ url, plataforma, idioma, sistema_metrico }</code>.</p>
+                <h3 class="font-serif text-base font-semibold text-ink">Casas</h3>
+                <p class="text-xs text-ink-muted mt-0.5">Define tus viviendas (ej. Casa principal, Casa pueblo) para asignar supermercados y ubicaciones de despensa.</p>
               </div>
-              <div>
-                <label class="block text-xs font-semibold text-ink mb-1">URL del Webhook de n8n</label>
-                <input name="webhookUrl" type="url" value="${escapeHtml(state.n8nConfig.webhookUrl)}" placeholder="https://tu-n8n.ejemplo.com/webhook/extraer-receta"
-                  class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
+              <div class="flex flex-wrap gap-1.5">
+                ${state.houses.map(h => `
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-surface border border-hairline text-xs font-semibold text-ink">
+                    <span>${escapeHtml(h)}</span>
+                    ${state.houses.length > 1 ? `<button type="button" data-remove-house="${escapeHtml(h)}" class="text-ink-subtle hover:text-red-600">&times;</button>` : ''}
+                  </span>
+                `).join('')}
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                <div>
-                  <label class="block text-xs font-semibold text-ink mb-1">Cabecera de auth (opcional)</label>
-                  <input name="authHeaderName" type="text" value="${escapeHtml(state.n8nConfig.authHeaderName)}" placeholder="X-Webhook-Secret"
-                    class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
-                </div>
-                <div>
-                  <label class="block text-xs font-semibold text-ink mb-1">Valor de cabecera</label>
-                  <input name="authHeaderValue" type="password" value="${escapeHtml(state.n8nConfig.authHeaderValue)}" placeholder="••••••••"
-                    class="w-full px-3.5 py-2 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
-                </div>
-              </div>
-              <div class="flex flex-wrap gap-2 pt-1">
-                <button type="submit" class="px-4 py-2.5 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs font-semibold transition">Guardar webhook</button>
-                <button id="test-webhook-btn" type="button" class="px-4 py-2.5 rounded-xl bg-sand hover:bg-hairline text-ink text-xs font-semibold transition">Probar conexión</button>
-              </div>
-              <div id="webhook-test-result" class="hidden text-xs rounded-xl p-3"></div>
-            </form>
+              <form id="add-house-form" class="flex gap-2">
+                <input name="casa" type="text" required placeholder="Nueva casa (ej. Casa pueblo, Playa…)"
+                  class="flex-1 px-3 py-2 rounded-xl bg-surface border border-hairline text-xs sm:text-sm text-ink" />
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-terracotta-600 text-white text-xs font-semibold transition shrink-0">+ Añadir</button>
+              </form>
+            </div>
 
-            <!-- Expected JSON schema -->
-            <details class="bg-canvas border border-hairline rounded-2xl p-3.5">
-              <summary class="text-xs font-semibold text-ink cursor-pointer select-none">Ver esquema JSON esperado desde n8n</summary>
-              <pre class="mt-2.5 text-[11px] font-mono text-ink-muted overflow-x-auto leading-relaxed">${escapeHtml(schemaPreview)}</pre>
+            <!-- 3. Supermercados habituales (con su casa) -->
+            <div id="settings-supermarkets" class="p-4 rounded-2xl bg-canvas border border-hairline space-y-3">
+              <div>
+                <h3 class="font-serif text-base font-semibold text-ink">Supermercados habituales</h3>
+                <p class="text-xs text-ink-muted mt-0.5">Cada súper pertenece a una casa y genera su propia lista en Compra (junto con "Todos o cualquiera").</p>
+              </div>
+              <ul class="divide-y divide-hairline/70 bg-surface border border-hairline rounded-2xl overflow-hidden">
+                ${state.supermarkets.map(sup => `
+                  <li class="px-3.5 py-2 flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-semibold text-ink truncate">${escapeHtml(sup.nombre)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <select data-sup-change-house="${escapeHtml(sup.id)}" aria-label="Casa del supermercado"
+                        class="px-2 py-1 rounded-lg bg-canvas border border-hairline text-[11px] font-medium text-ink">
+                        ${state.houses.map(h => `<option value="${escapeHtml(h)}" ${h === (sup.casa || state.houses[0]) ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
+                      </select>
+                      ${state.supermarkets.length > 1 ? `
+                        <button type="button" data-remove-supermarket="${escapeHtml(sup.id)}" class="w-7 h-7 rounded-lg hover:bg-red-50 text-ink-subtle hover:text-red-600 flex items-center justify-center">&times;</button>
+                      ` : ''}
+                    </div>
+                  </li>
+                `).join('')}
+              </ul>
+              <form id="add-supermarket-form" class="flex flex-wrap sm:flex-nowrap gap-2">
+                <input name="nombre" type="text" required placeholder="Nuevo súper (ej. Aldi, Ahorramas, Frutería…)"
+                  class="flex-1 min-w-[140px] px-3 py-2 rounded-xl bg-surface border border-hairline text-xs sm:text-sm text-ink" />
+                <select name="casa" class="px-3 py-2 rounded-xl bg-surface border border-hairline text-xs sm:text-sm text-ink">
+                  ${state.houses.map(h => `<option value="${escapeHtml(h)}" ${h === getActiveHouse() ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
+                </select>
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-terracotta-600 text-white text-xs font-semibold transition shrink-0">+ Añadir</button>
+              </form>
+            </div>
+
+            <!-- 4. Ubicaciones de la despensa (por casa) -->
+            <div id="settings-locations" class="p-4 rounded-2xl bg-canvas border border-hairline space-y-3">
+              <div>
+                <h3 class="font-serif text-base font-semibold text-ink">Ubicaciones de despensa</h3>
+                <p class="text-xs text-ink-muted mt-0.5">Espacios de tu casa para filtrar la despensa y la checklist de Planificación (Frigo cocina, Frigo despensa, Despensa secos, Especias, Muebles cocina…).</p>
+              </div>
+              <ul class="divide-y divide-hairline/70 bg-surface border border-hairline rounded-2xl overflow-hidden">
+                ${state.pantryLocations.map(loc => `
+                  <li class="px-3.5 py-2 flex items-center justify-between gap-2">
+                    <span class="text-xs sm:text-sm font-semibold text-ink truncate">${escapeHtml(loc.nombre)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <select data-loc-change-house="${escapeHtml(loc.id)}" aria-label="Casa de la ubicación"
+                        class="px-2 py-1 rounded-lg bg-canvas border border-hairline text-[11px] font-medium text-ink">
+                        ${state.houses.map(h => `<option value="${escapeHtml(h)}" ${h === (loc.casa || state.houses[0]) ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
+                      </select>
+                      ${state.pantryLocations.length > 1 ? `
+                        <button type="button" data-remove-location="${escapeHtml(loc.id)}" class="w-7 h-7 rounded-lg hover:bg-red-50 text-ink-subtle hover:text-red-600 flex items-center justify-center">&times;</button>
+                      ` : ''}
+                    </div>
+                  </li>
+                `).join('')}
+              </ul>
+              <form id="add-location-form" class="flex flex-wrap sm:flex-nowrap gap-2">
+                <input name="nombre" type="text" required placeholder="Nueva ubicación (ej. Despensa garaje, Bodega…)"
+                  class="flex-1 min-w-[140px] px-3 py-2 rounded-xl bg-surface border border-hairline text-xs sm:text-sm text-ink" />
+                <select name="casa" class="px-3 py-2 rounded-xl bg-surface border border-hairline text-xs sm:text-sm text-ink">
+                  ${state.houses.map(h => `<option value="${escapeHtml(h)}" ${h === getActiveHouse() ? 'selected' : ''}>${escapeHtml(h)}</option>`).join('')}
+                </select>
+                <button type="submit" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-terracotta-600 text-white text-xs font-semibold transition shrink-0">+ Añadir</button>
+              </form>
+            </div>
+
+            <!-- 5. n8n Webhook Config (collapsible when VPS already configures it) -->
+            <details class="bg-canvas border border-hairline rounded-2xl p-4" ${server.connected && server.n8nConfigured ? '' : 'open'}>
+              <summary class="font-serif text-base font-semibold text-ink cursor-pointer select-none">Conexión con n8n</summary>
+              <form id="n8n-config-form" class="space-y-3 mt-3">
+                <div>
+                  <label class="block text-xs font-semibold text-ink mb-1">URL del Webhook de n8n</label>
+                  <input name="webhookUrl" type="url" value="${escapeHtml(state.n8nConfig.webhookUrl)}" placeholder="https://tu-n8n.ejemplo.com/webhook/extraer-receta"
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-surface border border-hairline text-sm text-ink" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label class="block text-xs font-semibold text-ink mb-1">Cabecera de auth (opcional)</label>
+                    <input name="authHeaderName" type="text" value="${escapeHtml(state.n8nConfig.authHeaderName)}" placeholder="X-Webhook-Secret"
+                      class="w-full px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-ink mb-1">Valor de cabecera</label>
+                    <input name="authHeaderValue" type="password" value="${escapeHtml(state.n8nConfig.authHeaderValue)}" placeholder="••••••••"
+                      class="w-full px-3.5 py-2 rounded-xl bg-surface border border-hairline text-sm text-ink" />
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-2 pt-1">
+                  <button type="submit" class="px-4 py-2 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-xs font-semibold transition">Guardar webhook</button>
+                  <button id="test-webhook-btn" type="button" class="px-4 py-2 rounded-xl bg-sand hover:bg-hairline text-ink text-xs font-semibold transition">Probar conexión</button>
+                </div>
+                <div id="webhook-test-result" class="hidden text-xs rounded-xl p-3"></div>
+              </form>
             </details>
 
-            <!-- iPhone Share Sheet Shortcut Helper -->
+            <!-- Expected JSON schema & iPhone Shortcut -->
             <details class="bg-canvas border border-hairline rounded-2xl p-3.5">
-              <summary class="text-xs font-semibold text-ink cursor-pointer select-none">Atajo para iPhone (compartir desde Instagram)</summary>
-              <div class="mt-2.5 space-y-2 text-xs text-ink-muted leading-relaxed">
-                <p>En la app <strong>Atajos</strong> de iPhone, crea un atajo con <em>Mostrar en la hoja para compartir</em> (URLs y Texto) y acción <strong>Abrir URL</strong> apuntando a:</p>
-                <code class="block p-2.5 rounded-xl bg-surface border border-hairline font-mono text-[11px] text-ink break-all">${escapeHtml(`${window.location.origin}${window.location.pathname}?importar=`)}[URL codificada]</code>
+              <summary class="text-xs font-semibold text-ink cursor-pointer select-none">Atajo para iPhone y esquema JSON</summary>
+              <div class="mt-2.5 space-y-3 text-xs text-ink-muted leading-relaxed">
+                <p>En <strong>Atajos</strong> de iPhone (Panel de compartir → Codificar URL → Texto → Open URLs):</p>
+                <code class="block p-2.5 rounded-xl bg-surface border border-hairline font-mono text-[11px] text-ink break-all">${escapeHtml(`${window.location.origin}${window.location.pathname}?importar=`)}[Texto codificado con URL]</code>
+                <pre class="text-[11px] font-mono text-ink-muted overflow-x-auto leading-relaxed">${escapeHtml(schemaPreview)}</pre>
               </div>
             </details>
 
             <!-- Backup & Recipe Cleanup -->
-            <div class="pt-4 border-t border-hairline space-y-3">
+            <div class="pt-3 border-t border-hairline space-y-3">
               <div>
                 <h3 class="font-serif text-base font-semibold text-ink">Gestión y copia de seguridad</h3>
                 <p class="text-xs text-ink-muted mt-0.5">Exporta o importa tus datos, o limpia las recetas de ejemplo del recetario.</p>
@@ -3226,22 +3978,160 @@
           </div>
         `, 'max-w-xl');
 
-        document.getElementById('profile-config-form').addEventListener('submit', e => {
+        if (focusSection) {
+          const targetEl = document.getElementById(`settings-${focusSection}`);
+          if (targetEl) setTimeout(() => targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+        }
+
+        document.getElementById('settings-switch-profile-btn').addEventListener('click', () => {
+          openProfileSwitcherModal();
+        });
+
+        document.getElementById('profile-config-form').addEventListener('submit', async e => {
           e.preventDefault();
           const fd = new FormData(e.target);
-          state.userProfile.nombre = String(fd.get('nombre') || '').trim();
+          const nombre = String(fd.get('nombre') || '').trim();
+          const casa = String(fd.get('casa') || state.houses[0]);
+          const prof = getActiveProfile();
+          if (nombre) {
+            prof.nombre = nombre;
+            state.userProfile.nombre = nombre;
+          }
+          prof.casa = casa;
+          ui.activeHouse = casa;
           if (fd.has('pin')) state.userProfile.pin = String(fd.get('pin') || '').trim();
           saveState();
-          showToast('Perfil guardado.', 'success');
+          updateHeaderProfileUI();
+          await syncConfigToServer();
+          renderApp();
+          showToast('Perfil actualizado.', 'success');
         });
 
         const manualSyncBtn = document.getElementById('manual-sync-btn');
         if (manualSyncBtn) {
           manualSyncBtn.addEventListener('click', async () => {
             await detectServerAndSync();
-            showToast('Recetario sincronizado con el servidor.', 'success');
+            showToast('Recetario y ajustes sincronizados.', 'success');
           });
         }
+
+        // Houses management
+        document.getElementById('add-house-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const casa = String(fd.get('casa') || '').trim();
+          if (!casa || state.houses.includes(casa)) return;
+          state.houses.push(casa);
+          // Seed sensible default pantry locations for the new house so it's immediately usable
+          ['Frigo cocina', 'Despensa secos', 'Especias', 'Muebles cocina'].forEach(locName => {
+            state.pantryLocations.push({ id: uid('loc'), nombre: locName, casa });
+          });
+          saveState();
+          await syncConfigToServer();
+          openSettingsModal('houses');
+          showToast(`Casa "${casa}" añadida.`, 'success');
+        });
+
+        document.querySelectorAll('[data-remove-house]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const casa = btn.dataset.removeHouse;
+            if (state.houses.length <= 1) return;
+            state.houses = state.houses.filter(h => h !== casa);
+            const fallbackHouse = state.houses[0];
+            state.profiles.forEach(p => { if (p.casa === casa) p.casa = fallbackHouse; });
+            state.supermarkets.forEach(s => { if (s.casa === casa) s.casa = fallbackHouse; });
+            state.pantryLocations = state.pantryLocations.filter(l => l.casa !== casa);
+            if (ui.activeHouse === casa) ui.activeHouse = fallbackHouse;
+            saveState();
+            await syncConfigToServer();
+            renderApp();
+            openSettingsModal('houses');
+            showToast(`Casa "${casa}" eliminada.`);
+          });
+        });
+
+        // Supermarkets management
+        document.getElementById('add-supermarket-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const nombre = String(fd.get('nombre') || '').trim();
+          const casa = String(fd.get('casa') || getActiveHouse());
+          if (!nombre) return;
+          state.supermarkets.push({ id: uid('sup'), nombre, casa });
+          saveState();
+          await syncConfigToServer();
+          renderApp();
+          openSettingsModal('supermarkets');
+          showToast(`Supermercado "${nombre}" añadido.`, 'success');
+        });
+
+        document.querySelectorAll('[data-sup-change-house]').forEach(sel => {
+          sel.addEventListener('change', async () => {
+            const sup = state.supermarkets.find(s => s.id === sel.dataset.supChangeHouse);
+            if (sup) {
+              sup.casa = sel.value;
+              saveState();
+              await syncConfigToServer();
+              renderApp();
+              showToast(`${sup.nombre} movido a ${sup.casa}.`);
+            }
+          });
+        });
+
+        document.querySelectorAll('[data-remove-supermarket]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.removeSupermarket;
+            if (state.supermarkets.length <= 1) return;
+            state.supermarkets = state.supermarkets.filter(s => s.id !== id);
+            if (state.uiPrefs.selectedSupermarket === id) state.uiPrefs.selectedSupermarket = '';
+            saveState();
+            await syncConfigToServer();
+            renderApp();
+            openSettingsModal('supermarkets');
+            showToast('Supermercado eliminado.');
+          });
+        });
+
+        // Pantry locations management
+        document.getElementById('add-location-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const nombre = String(fd.get('nombre') || '').trim();
+          const casa = String(fd.get('casa') || getActiveHouse());
+          if (!nombre) return;
+          state.pantryLocations.push({ id: uid('loc'), nombre, casa });
+          saveState();
+          await syncConfigToServer();
+          renderApp();
+          openSettingsModal('locations');
+          showToast(`Ubicación "${nombre}" añadida.`, 'success');
+        });
+
+        document.querySelectorAll('[data-loc-change-house]').forEach(sel => {
+          sel.addEventListener('change', async () => {
+            const loc = state.pantryLocations.find(l => l.id === sel.dataset.locChangeHouse);
+            if (loc) {
+              loc.casa = sel.value;
+              saveState();
+              await syncConfigToServer();
+              renderApp();
+              showToast(`${loc.nombre} movida a ${loc.casa}.`);
+            }
+          });
+        });
+
+        document.querySelectorAll('[data-remove-location]').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.removeLocation;
+            if (state.pantryLocations.length <= 1) return;
+            state.pantryLocations = state.pantryLocations.filter(l => l.id !== id);
+            saveState();
+            await syncConfigToServer();
+            renderApp();
+            openSettingsModal('locations');
+            showToast('Ubicación eliminada.');
+          });
+        });
 
         document.getElementById('n8n-config-form').addEventListener('submit', e => {
           e.preventDefault();
@@ -3400,7 +4290,7 @@
       }
 
       function openDeleteConfirmModal({ title, message, confirmLabel = 'Eliminar', danger = true, onConfirm }) {
-        openModal(`
+        showModal(`
           <div class="p-6 space-y-5">
             <div class="flex items-start gap-3.5">
               <div class="w-11 h-11 rounded-2xl ${danger ? 'bg-red-50 text-red-600 border border-red-100' : 'bg-sand text-ink'} flex items-center justify-center shrink-0">
@@ -3423,7 +4313,7 @@
         const btn = document.getElementById('confirm-delete-action-btn');
         btn.addEventListener('click', async () => {
           btn.disabled = true;
-          btn.textContent = 'Eliminando…';
+          btn.textContent = danger ? 'Eliminando…' : 'Procesando…';
           try {
             await onConfirm();
             closeModal();
@@ -3681,7 +4571,7 @@
          11. GLOBAL EVENT DELEGATION
       ===================================================================== */
       document.addEventListener('click', async (e) => {
-        const target = e.target.closest('button, [data-open-recipe], [data-close-modal]');
+        const target = e.target.closest('button, [data-open-recipe], [data-toggle-plan-expand], [data-close-modal]');
         if (!target) return;
 
         // Close modal
@@ -3693,6 +4583,12 @@
         // Brand home
         if (target.id === 'brand-home-btn') {
           navigateTo('recetas');
+          return;
+        }
+
+        // Netflix-style profile switcher
+        if (target.id === 'open-profile-switcher-btn') {
+          openProfileSwitcherModal();
           return;
         }
 
@@ -3715,12 +4611,74 @@
           openSettingsModal();
           return;
         }
+        if (target.dataset.openSettingsSection) {
+          openSettingsModal(target.dataset.openSettingsSection);
+          return;
+        }
 
-        // Recipe view switcher (galeria vs tarjetas)
+        // Recipe view switcher (galeria / tarjetas / lista) & A-Z sort
         if (target.dataset.recipeView) {
           state.uiPrefs.recipeView = target.dataset.recipeView;
           saveState();
           renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-toggle-recipe-sort')) {
+          state.uiPrefs.recipeSort = state.uiPrefs.recipeSort === 'nombre' ? 'recientes' : 'nombre';
+          saveState();
+          renderApp();
+          return;
+        }
+
+        // Plan accordion expand/collapse & add-from-cookbook tag filter
+        if (target.dataset.togglePlanExpand) {
+          const rid = target.dataset.togglePlanExpand;
+          ui.expandedPlanRecipes[rid] = !ui.expandedPlanRecipes[rid];
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-plan-add-tag')) {
+          ui.planAddTag = target.dataset.planAddTag;
+          renderApp();
+          return;
+        }
+        if (target.dataset.planIngStatus) {
+          const key = target.dataset.planIngStatus;
+          const status = target.dataset.ingStatusVal;
+          const ingName = target.dataset.ingName || '';
+          const houseLocs = getHouseLocations();
+          const prev = state.planChecklist[key] || {};
+          const match = findPantryMatch(ingName);
+          const location = prev.location || match?.ubicacion || inferDefaultLocation(ingName) || houseLocs[0]?.nombre || 'Despensa secos';
+          state.planChecklist[key] = {
+            status,
+            supermarketId: prev.supermarketId || ANY_SUPERMARKET,
+            location
+          };
+          // Keep Pantry automatically updated when marking an ingredient as "En despensa"
+          if (status === 'despensa' && ingName) {
+            const k = normalizeIngredientKey(ingName);
+            const activeHouse = getActiveHouse();
+            const existing = state.pantry.find(p => normalizeIngredientKey(p.nombre) === k && (!p.casa || p.casa === activeHouse));
+            if (existing) {
+              existing.tiene = true;
+              existing.ubicacion = location;
+            } else {
+              state.pantry.unshift(normalizePantryItem({ nombre: ingName, tiene: true, ubicacion: location, casa: activeHouse }, activeHouse));
+            }
+          }
+          saveState();
+          renderApp();
+          return;
+        }
+        if (target.dataset.deleteCustomMise) {
+          const rid = target.dataset.deleteCustomMise;
+          const mid = target.dataset.miseId;
+          if (Array.isArray(state.customMise[rid])) {
+            state.customMise[rid] = state.customMise[rid].filter(m => m.id !== mid);
+            saveState();
+            renderApp();
+          }
           return;
         }
 
@@ -4008,15 +4966,9 @@
           return;
         }
 
-        // Shopping list controls
-        if (target.dataset.shoppingGroup) {
-          state.uiPrefs.shoppingGroupBy = target.dataset.shoppingGroup;
-          saveState();
-          renderApp();
-          return;
-        }
-        if (target.id === 'toggle-hide-pantry-btn') {
-          state.uiPrefs.hidePantryInShopping = !state.uiPrefs.hidePantryInShopping;
+        // Shopping list controls (by supermarket, no sections)
+        if (target.dataset.selectSupermarket) {
+          state.uiPrefs.selectedSupermarket = target.dataset.selectSupermarket;
           saveState();
           renderApp();
           return;
@@ -4048,36 +5000,60 @@
           return;
         }
         if (target.id === 'copy-shopping-btn') {
+          const activeHouse = getActiveHouse();
+          const houseSupermarkets = getHouseSupermarkets(activeHouse);
+          let activeSupId = state.uiPrefs.selectedSupermarket;
+          if (!activeSupId || !houseSupermarkets.some(s => s.id === activeSupId)) {
+            activeSupId = houseSupermarkets[0]?.id || ANY_SUPERMARKET;
+          }
+          const supName = getSupermarketName(activeSupId);
           const { items } = computeShoppingList();
-          const hidePantry = state.uiPrefs.hidePantryInShopping;
-          const pending = items.filter(i => !i.checked && !(hidePantry && i.inPantry));
+          const pending = items
+            .filter(i => !i.checked && (i.supermarketId === activeSupId || i.supermarketId === ANY_SUPERMARKET))
+            .sort((a, b) => a.displayName.localeCompare(b.displayName, 'es'));
           if (!pending.length) {
-            showToast('No hay productos pendientes para copiar.');
+            showToast(`No hay productos pendientes en ${supName}.`);
             return;
           }
-          const lines = ['LISTA DE LA COMPRA — FOGÓN', ''];
-          STORE_CATEGORIES.forEach(cat => {
-            const catItems = pending.filter(i => i.tienda_categoria === cat);
-            if (catItems.length) {
-              lines.push(`[${cat}]`);
-              catItems.forEach(i => {
-                lines.push(`- ${i.nombre}: ${formatQty(i.cantidad, i.unidad)}`);
-              });
-              lines.push('');
-            }
+          const lines = [`LISTA DE LA COMPRA — ${supName.toUpperCase()} (${activeHouse})`, ''];
+          pending.forEach(i => {
+            lines.push(`- ${i.displayName}: ${formatQty(i.cantidad, i.unidad)}`);
           });
           const ok = await copyText(lines.join('\n'));
-          showToast(ok ? 'Lista copiada para WhatsApp o Notas.' : 'No se pudo acceder al portapapeles.', ok ? 'success' : 'error');
+          showToast(ok ? `Lista de ${supName} copiada.` : 'No se pudo acceder al portapapeles.', ok ? 'success' : 'error');
           return;
         }
 
-        // Pantry controls
+        // Pantry controls (locations per house + send agotado to shopping)
+        if (target.hasAttribute('data-pantry-loc-filter')) {
+          ui.pantryLocationFilter = target.dataset.pantryLocFilter;
+          renderApp();
+          return;
+        }
         if (target.dataset.togglePantry) {
           const item = state.pantry.find(p => p.id === target.dataset.togglePantry);
           if (item) {
             item.tiene = !item.tiene;
             saveState();
             renderApp();
+          }
+          return;
+        }
+        if (target.dataset.pantryToShop) {
+          const item = state.pantry.find(p => p.id === target.dataset.pantryToShop);
+          if (item) {
+            state.shoppingExtras.push({
+              id: uid('ext'),
+              nombre: item.nombre,
+              cantidad: 1,
+              unidad: 'ud',
+              formato: '',
+              supermarketId: ANY_SUPERMARKET,
+              checked: false
+            });
+            saveState();
+            renderApp();
+            showToast(`"${item.nombre}" añadido a la compra (Todos o cualquiera).`, 'success');
           }
           return;
         }
@@ -4088,13 +5064,15 @@
           return;
         }
         if (target.dataset.quickPantry) {
-          state.pantry.unshift({
+          const activeHouse = getActiveHouse();
+          state.pantry.unshift(normalizePantryItem({
             id: uid('pan'),
             nombre: target.dataset.quickPantry,
             tiene: true,
-            categoria: target.dataset.quickCat || 'Especias/Despensa',
+            ubicacion: target.dataset.quickLoc || getHouseLocations(activeHouse)[0]?.nombre || 'Despensa secos',
+            casa: activeHouse,
             nota: ''
-          });
+          }, activeHouse));
           saveState();
           renderApp();
           showToast(`"${target.dataset.quickPantry}" añadido a tu despensa.`, 'success');
@@ -4109,6 +5087,16 @@
           const pos = e.target.selectionStart;
           renderApp();
           const input = document.getElementById('recipe-search-input');
+          if (input) {
+            input.focus();
+            input.setSelectionRange(pos, pos);
+          }
+        }
+        if (e.target.id === 'plan-add-search-input') {
+          ui.planAddSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          renderApp();
+          const input = document.getElementById('plan-add-search-input');
           if (input) {
             input.focus();
             input.setSelectionRange(pos, pos);
@@ -4139,27 +5127,138 @@
             renderApp();
             showToast('Fecha planificada actualizada.');
           }
+          return;
+        }
+
+        if (e.target.hasAttribute('data-change-active-house')) {
+          ui.activeHouse = e.target.value;
+          ui.pantryLocationFilter = '';
+          state.uiPrefs.selectedSupermarket = '';
+          saveState();
+          updateHeaderProfileUI();
+          renderApp();
+          return;
+        }
+
+        if (e.target.dataset.planIngLocation) {
+          const key = e.target.dataset.planIngLocation;
+          const ingName = e.target.dataset.ingName || '';
+          const location = e.target.value;
+          const prev = state.planChecklist[key] || {};
+          state.planChecklist[key] = { status: 'despensa', supermarketId: prev.supermarketId || ANY_SUPERMARKET, location };
+          if (ingName) {
+            const k = normalizeIngredientKey(ingName);
+            const activeHouse = getActiveHouse();
+            const existing = state.pantry.find(p => normalizeIngredientKey(p.nombre) === k && (!p.casa || p.casa === activeHouse));
+            if (existing) {
+              existing.tiene = true;
+              existing.ubicacion = location;
+            } else {
+              state.pantry.unshift(normalizePantryItem({ nombre: ingName, tiene: true, ubicacion: location, casa: activeHouse }, activeHouse));
+            }
+          }
+          saveState();
+          renderApp();
+          return;
+        }
+
+        if (e.target.dataset.planIngSupermarket) {
+          const key = e.target.dataset.planIngSupermarket;
+          const prev = state.planChecklist[key] || {};
+          state.planChecklist[key] = {
+            status: 'comprar',
+            supermarketId: e.target.value || ANY_SUPERMARKET,
+            location: prev.location || getHouseLocations()[0]?.nombre || 'Despensa secos'
+          };
+          saveState();
+          renderApp();
+          return;
+        }
+
+        if (e.target.dataset.shopReassignSup) {
+          const newSup = e.target.value || ANY_SUPERMARKET;
+          if (e.target.dataset.isExtra === '1') {
+            const ext = state.shoppingExtras.find(x => x.id === e.target.dataset.extraId);
+            if (ext) ext.supermarketId = newSup;
+          } else {
+            const planKeys = (e.target.dataset.planKeys || '').split(',').filter(Boolean);
+            planKeys.forEach(pk => {
+              const prev = state.planChecklist[pk] || {};
+              state.planChecklist[pk] = {
+                status: 'comprar',
+                supermarketId: newSup,
+                location: prev.location || getHouseLocations()[0]?.nombre || 'Despensa secos'
+              };
+            });
+          }
+          saveState();
+          renderApp();
+          showToast(`Movido a ${getSupermarketName(newSup)}.`);
+          return;
+        }
+
+        if (e.target.dataset.pantrySetLocation) {
+          const item = state.pantry.find(p => p.id === e.target.dataset.pantrySetLocation);
+          if (item) {
+            item.ubicacion = e.target.value;
+            saveState();
+            renderApp();
+          }
+          return;
         }
       });
 
-      // Delegated form submissions (Shopping extra & Pantry)
+      // Delegated form submissions (Custom Mise en place, Shopping extra & Pantry)
       document.addEventListener('submit', (e) => {
+        if (e.target.dataset.addMiseForm) {
+          e.preventDefault();
+          const rid = e.target.dataset.addMiseForm;
+          const fd = new FormData(e.target);
+          const texto = String(fd.get('texto') || '').trim();
+          const cantidad = String(fd.get('cantidad') || '').trim();
+          if (!texto) return;
+          if (!Array.isArray(state.customMise[rid])) state.customMise[rid] = [];
+          state.customMise[rid].push({ id: uid('mise'), texto, cantidad });
+          saveState();
+          renderApp();
+          showToast('Tarea añadida a la mise en place.', 'success');
+          return;
+        }
+
         if (e.target.id === 'add-extra-shopping-form') {
           e.preventDefault();
           const fd = new FormData(e.target);
           const nombre = String(fd.get('nombre') || '').trim();
           if (!nombre) return;
+          const rawUnit = String(fd.get('unidad') || 'ud');
+          let cantidad = Number(fd.get('cantidad')) || 1;
+          let unidad = rawUnit;
+          let formato = '';
+          if (rawUnit === 'kg') {
+            cantidad = cantidad * 1000;
+            unidad = 'g';
+            formato = 'kg';
+          } else if (rawUnit === 'l') {
+            cantidad = cantidad * 1000;
+            unidad = 'ml';
+            formato = 'l';
+          } else if (!['g', 'ml', 'ud'].includes(rawUnit)) {
+            unidad = 'ud';
+            formato = rawUnit;
+          }
           state.shoppingExtras.push({
             id: uid('ext'),
             nombre,
-            cantidad: Number(fd.get('cantidad')) || 1,
-            unidad: String(fd.get('unidad') || 'ud'),
-            tienda_categoria: String(fd.get('tienda_categoria') || 'Súper general'),
+            cantidad,
+            unidad,
+            formato,
+            supermarketId: String(fd.get('supermarketId') || ANY_SUPERMARKET),
             checked: false
           });
           saveState();
           renderApp();
-          showToast(`"${nombre}" añadido a la lista.`, 'success');
+          showToast(`"${formatIngredientWithFormat(nombre, cantidad, unidad, formato)}" añadido a la lista.`, 'success');
+          return;
         }
 
         if (e.target.id === 'add-pantry-form') {
@@ -4167,21 +5266,25 @@
           const fd = new FormData(e.target);
           const nombre = String(fd.get('nombre') || '').trim();
           if (!nombre) return;
+          const activeHouse = getActiveHouse();
+          const ubicacion = String(fd.get('ubicacion') || getHouseLocations(activeHouse)[0]?.nombre || 'Despensa secos');
           const key = normalizeIngredientKey(nombre);
-          const existing = state.pantry.find(p => normalizeIngredientKey(p.nombre) === key);
+          const existing = state.pantry.find(p => normalizeIngredientKey(p.nombre) === key && (!p.casa || p.casa === activeHouse));
           if (existing) {
             existing.tiene = true;
+            existing.ubicacion = ubicacion;
             existing.nota = String(fd.get('nota') || '').trim() || existing.nota;
-            showToast(`"${existing.nombre}" marcado como disponible.`, 'success');
+            showToast(`"${existing.nombre}" actualizado en ${ubicacion}.`, 'success');
           } else {
-            state.pantry.unshift({
+            state.pantry.unshift(normalizePantryItem({
               id: uid('pan'),
               nombre,
               tiene: true,
-              categoria: String(fd.get('categoria') || 'Especias/Despensa'),
+              ubicacion,
+              casa: activeHouse,
               nota: String(fd.get('nota') || '').trim()
-            });
-            showToast(`"${nombre}" añadido a la despensa.`, 'success');
+            }, activeHouse));
+            showToast(`"${nombre}" añadido en ${ubicacion}.`, 'success');
           }
           saveState();
           renderApp();

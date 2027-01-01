@@ -324,6 +324,37 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // Shared household config (profiles, houses, supermarkets, pantry locations)
+    if (pathname === '/api/config') {
+      if (method === 'GET') {
+        const raw = stmtGetMeta.get('app_config')?.value;
+        let config = null;
+        if (raw) {
+          try { config = JSON.parse(raw); } catch {}
+        }
+        sendJson(res, 200, { config });
+        return;
+      }
+      if (method === 'PUT') {
+        if (!checkPin(req, res)) return;
+        const body = await readJsonBody(req);
+        if (!body || typeof body !== 'object') {
+          sendJson(res, 400, { error: 'validation_error', message: 'Configuración inválida.' });
+          return;
+        }
+        const safeConfig = {
+          profiles: Array.isArray(body.profiles) ? body.profiles.slice(0, 30) : [],
+          houses: Array.isArray(body.houses) ? body.houses.slice(0, 20) : ['Casa principal'],
+          supermarkets: Array.isArray(body.supermarkets) ? body.supermarkets.slice(0, 60) : [],
+          pantryLocations: Array.isArray(body.pantryLocations) ? body.pantryLocations.slice(0, 80) : [],
+          updated_at: new Date().toISOString()
+        };
+        stmtSetMeta.run('app_config', JSON.stringify(safeConfig));
+        sendJson(res, 200, { ok: true, config: safeConfig });
+        return;
+      }
+    }
+
     // List shared recipes
     if (method === 'GET' && pathname === '/api/recipes') {
       const rows = stmtList.all();

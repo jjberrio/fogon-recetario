@@ -382,6 +382,7 @@ const server = http.createServer(async (req, res) => {
           houses: Array.isArray(body.houses) ? body.houses.slice(0, 20) : ['Casa principal'],
           supermarkets: Array.isArray(body.supermarkets) ? body.supermarkets.slice(0, 60) : [],
           pantryLocations: Array.isArray(body.pantryLocations) ? body.pantryLocations.slice(0, 80) : [],
+          playlists: Array.isArray(body.playlists) ? body.playlists.slice(0, 40) : [],
           updated_at: new Date().toISOString()
         };
         stmtSetMeta.run('app_config', JSON.stringify(safeConfig));

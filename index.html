@@ -160,15 +160,15 @@
     }
   </style>
 </head>
-<body class="antialiased selection:bg-terracotta-100 selection:text-terracotta-700">
+<body class="antialiased overflow-x-clip selection:bg-terracotta-100 selection:text-terracotta-700">
 
   <!-- ==================== TOP HEADER ==================== -->
   <header class="sticky top-0 z-30 bg-canvas/95 backdrop-blur-md border-b border-hairline/80">
-    <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+    <div class="max-w-5xl mx-auto px-3 sm:px-6 h-[60px] sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
       <!-- Brand -->
-      <button id="brand-home-btn" type="button" class="flex items-center gap-2.5 text-left group focus:outline-none">
-        <span class="w-9 h-9 rounded-xl bg-terracotta-500 text-white flex items-center justify-center shadow-sm group-hover:bg-terracotta-600 transition-colors">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <button id="brand-home-btn" type="button" class="flex items-center gap-2 text-left group focus:outline-none shrink-0">
+        <span class="w-[34px] h-[34px] sm:w-9 sm:h-9 rounded-xl bg-terracotta-500 text-white flex items-center justify-center shadow-sm group-hover:bg-terracotta-600 transition-colors shrink-0">
+          <svg class="w-[18px] h-[18px] sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3c.5 2.5 2.5 3.5 2.5 6a2.5 2.5 0 0 1-5 0c0-1.4.8-2.3 1.4-3.3.4-.7.8-1.5 1.1-2.7Z"/>
             <path d="M4 14h16"/>
             <path d="M6 14v2a6 6 0 0 0 12 0v-2"/>
@@ -177,7 +177,7 @@
           </svg>
         </span>
         <div>
-          <span class="font-serif text-xl font-semibold tracking-tight text-ink leading-none block">Fogón</span>
+          <span class="font-serif text-[18px] sm:text-xl font-semibold tracking-tight text-ink leading-none block">Fogón</span>
           <span id="brand-sync-subtitle" class="text-[11px] text-ink-subtle font-medium tracking-wide hidden sm:block">Tu recetario de cocina</span>
         </div>
       </button>
@@ -195,24 +195,28 @@
       </nav>
 
       <!-- Global Actions -->
-      <div class="flex items-center gap-1.5 sm:gap-2">
+      <div class="flex items-center gap-1 sm:gap-2 min-w-0">
+        <button id="toggle-cegato-btn" data-cycle-font-scale type="button" title="Botón cegato: aumentar tamaño de letra" aria-label="Cambiar tamaño de letra"
+          class="h-[36px] sm:h-10 px-2 sm:px-2.5 rounded-xl bg-surface border border-hairline hover:bg-sand/70 text-ink font-serif font-bold text-[13px] sm:text-sm flex items-center justify-center transition-all shrink-0 shadow-soft">
+          <span data-font-scale-label class="leading-none">Aa</span>
+        </button>
         <button id="open-profile-switcher-btn" type="button" title="Cambiar perfil de usuario" aria-label="Cambiar perfil de usuario"
-          class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-2xl bg-surface border border-hairline hover:border-ink-subtle shadow-soft transition-all max-w-[148px] sm:max-w-[200px]">
-          <span id="header-profile-avatar" class="w-7 h-7 rounded-xl text-white text-xs font-bold flex items-center justify-center shrink-0 shadow-sm" style="background:#C85535">J</span>
+          class="inline-flex items-center gap-1.5 sm:gap-2 pl-1 pr-2 sm:pl-1.5 sm:pr-2.5 h-[36px] sm:h-10 rounded-2xl bg-surface border border-hairline hover:border-ink-subtle shadow-soft transition-all max-w-[96px] sm:max-w-[190px] min-w-0">
+          <span id="header-profile-avatar" class="w-[26px] h-[26px] sm:w-7 sm:h-7 rounded-xl text-white text-[11px] sm:text-xs font-bold flex items-center justify-center shrink-0 shadow-sm" style="background:#C85535">J</span>
           <div class="text-left min-w-0 leading-tight">
-            <span id="header-profile-name" class="block text-xs font-bold text-ink truncate">Elegir perfil</span>
-            <span id="header-profile-house" class="block text-[10px] text-ink-subtle truncate">Casa principal</span>
+            <span id="header-profile-name" class="block text-[11px] sm:text-xs font-bold text-ink truncate">Elegir perfil</span>
+            <span id="header-profile-house" class="hidden sm:block text-[10px] text-ink-subtle truncate">Casa principal</span>
           </div>
           <svg class="w-3.5 h-3.5 text-ink-subtle shrink-0 hidden sm:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg>
         </button>
-        <button id="open-add-modal-btn" type="button" class="inline-flex items-center gap-1.5 bg-terracotta-500 hover:bg-terracotta-600 active:scale-[0.98] text-white text-sm font-semibold px-3 sm:px-3.5 py-2 rounded-xl shadow-sm transition-all">
-          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <button id="open-add-modal-btn" type="button" aria-label="Añadir receta" class="inline-flex items-center justify-center gap-1.5 bg-terracotta-500 hover:bg-terracotta-600 active:scale-[0.98] text-white text-sm font-semibold w-[36px] h-[36px] sm:w-auto sm:h-10 sm:px-3.5 rounded-xl shadow-sm transition-all shrink-0">
+          <svg class="w-[16px] h-[16px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
           <span class="hidden sm:inline">Añadir</span>
         </button>
-        <button id="open-settings-btn" type="button" aria-label="Ajustes" title="Ajustes" class="w-10 h-10 rounded-xl bg-surface border border-hairline hover:bg-sand/70 text-ink-muted hover:text-ink flex items-center justify-center transition-colors shrink-0">
-          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <button id="open-settings-btn" type="button" aria-label="Ajustes" title="Ajustes" class="w-[36px] h-[36px] sm:w-10 sm:h-10 rounded-xl bg-surface border border-hairline hover:bg-sand/70 text-ink-muted hover:text-ink flex items-center justify-center transition-colors shrink-0">
+          <svg class="w-[18px] h-[18px] sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
           </svg>
         </button>
       </div>
@@ -641,6 +645,28 @@
         { id: 'loc-muebles-cocina', nombre: 'Muebles cocina', casa: 'Casa principal' },
         { id: 'loc-congelador', nombre: 'Congelador', casa: 'Casa principal' }
       ];
+      const DEFAULT_PLAYLISTS = [
+        { id: 'pl-rapidas', nombre: 'Cenas rápidas', emoji: '⚡', color: '#D97706', recipeIds: [] },
+        { id: 'pl-finde', nombre: 'Invitados y finde', emoji: '🥂', color: '#C85535', recipeIds: [] },
+        { id: 'pl-cuchara', nombre: 'Cuchara y confort', emoji: '🍲', color: '#3E5E4B', recipeIds: [] }
+      ];
+      const PLAYLIST_COLORS = ['#C85535', '#3E5E4B', '#D97706', '#2563EB', '#7C3AED', '#DB2777', '#0F766E'];
+      const PLAYLIST_EMOJIS = ['⚡', '🥂', '🍲', '🥗', '🍝', '🔥', '🐟', '🥑', '🍰', '🌶️', '🥪', '⭐'];
+      const FONT_SCALES = [
+        { id: 'normal', label: 'Aa', size: '16px', toast: 'Tamaño de letra normal' },
+        { id: 'grande', label: 'Aa+', size: '18.5px', toast: 'Modo cegato activado (letra grande)' },
+        { id: 'xl', label: 'Aa++', size: '21px', toast: 'Modo cegato XXL (letra extra grande)' }
+      ];
+
+      function normalizePlaylist(pl) {
+        return {
+          id: pl?.id || uid('pl'),
+          nombre: String(pl?.nombre || 'Lista sin nombre').trim() || 'Lista sin nombre',
+          emoji: String(pl?.emoji || '🍽️').trim() || '🍽️',
+          color: pl?.color || '#C85535',
+          recipeIds: Array.isArray(pl?.recipeIds) ? Array.from(new Set(pl.recipeIds.filter(Boolean))) : []
+        };
+      }
 
       function inferDefaultLocation(nombre, categoria) {
         const n = (nombre || '').toLowerCase();
@@ -678,6 +704,7 @@
           houses: [...DEFAULT_HOUSES],
           supermarkets: structuredClone(DEFAULT_SUPERMARKETS),
           pantryLocations: structuredClone(DEFAULT_PANTRY_LOCATIONS),
+          playlists: structuredClone(DEFAULT_PLAYLISTS),
           userProfile: {
             nombre: 'Juanjo',
             pin: ''
@@ -690,7 +717,8 @@
           uiPrefs: {
             recipeView: 'galeria',  // galeria | tarjetas | lista
             recipeSort: 'recientes', // recientes | nombre
-            selectedSupermarket: '' // '' (first house supermarket) or supermarketId
+            selectedSupermarket: '', // '' (first house supermarket) or supermarketId
+            fontScale: 'normal'     // normal | grande | xl
           }
         };
       }
@@ -750,6 +778,7 @@
             houses,
             supermarkets: Array.isArray(parsed.supermarkets) && parsed.supermarkets.length ? parsed.supermarkets : def.supermarkets,
             pantryLocations: Array.isArray(parsed.pantryLocations) && parsed.pantryLocations.length ? parsed.pantryLocations : def.pantryLocations,
+            playlists: Array.isArray(parsed.playlists) ? parsed.playlists.map(normalizePlaylist) : def.playlists,
             userProfile: {
               ...def.userProfile,
               ...(parsed.userProfile || {}),
@@ -795,6 +824,8 @@
         tagFilter: '',
         showTags: false,            // collapsible tag bar for cleaner photo-first header
         tm5Only: false,             // filter recipes with Thermomix TM5 mode
+        activePlaylistId: '',       // Spotify-style playlist filter in Recetas
+        similarToRecipeId: '',      // Spotify-style "Similares a..." exploration mode
         recipeMethod: {},           // { [recipeId]: 'tradicional' | 'tm5' }
         adaptingTm5Id: null,        // recipeId currently calling n8n to adapt to TM5
         previewServings: {},        // temporary serving override in recipe detail when not planned
@@ -807,6 +838,152 @@
         planAddSearch: '',
         planAddTag: ''
       };
+
+      function applyFontScale() {
+        const scaleId = state.uiPrefs?.fontScale || 'normal';
+        const cfg = FONT_SCALES.find(s => s.id === scaleId) || FONT_SCALES[0];
+        document.documentElement.style.fontSize = cfg.size;
+        document.querySelectorAll('[data-cycle-font-scale]').forEach(btn => {
+          const lbl = btn.querySelector('[data-font-scale-label]');
+          if (lbl) lbl.textContent = cfg.label;
+          btn.classList.remove('bg-surface', 'text-ink', 'border-hairline', 'bg-amberwarm-100', 'text-amberwarm-700', 'border-amberwarm-300', 'bg-ink', 'text-white', 'border-ink');
+          if (cfg.id === 'grande') {
+            btn.classList.add('bg-amberwarm-100', 'text-amberwarm-700', 'border-amberwarm-300');
+          } else if (cfg.id === 'xl') {
+            btn.classList.add('bg-ink', 'text-white', 'border-ink');
+          } else {
+            btn.classList.add('bg-surface', 'text-ink', 'border-hairline');
+          }
+        });
+      }
+
+      function cycleFontScale() {
+        const cur = state.uiPrefs?.fontScale || 'normal';
+        const idx = FONT_SCALES.findIndex(s => s.id === cur);
+        const next = FONT_SCALES[(idx + 1) % FONT_SCALES.length];
+        state.uiPrefs.fontScale = next.id;
+        saveState();
+        applyFontScale();
+        showToast(next.toast, 'info');
+      }
+
+      function getRecipePlaylists(recipeId) {
+        return (state.playlists || []).filter(pl => Array.isArray(pl.recipeIds) && pl.recipeIds.includes(recipeId));
+      }
+
+      function getPlaylistRecipeCount(pl) {
+        if (!pl || !Array.isArray(pl.recipeIds)) return 0;
+        const validIds = new Set(state.recipes.map(r => r.id));
+        return pl.recipeIds.filter(id => validIds.has(id)).length;
+      }
+
+      function stripAccents(str) {
+        return String(str || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+      }
+
+      const SIMILARITY_STAPLES = new Set([
+        'sal', 'sal fina', 'sal gruesa', 'agua', 'aceite', 'aceite de oliva', 'aceite de oliva virgen extra',
+        'aove', 'pimienta', 'pimienta negra', 'azucar', 'harina'
+      ]);
+
+      function extractKeyTokens(ingName) {
+        const clean = stripAccents(ingName).replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!clean || SIMILARITY_STAPLES.has(clean)) return [];
+        const stop = new Set(['de', 'del', 'la', 'el', 'los', 'las', 'en', 'con', 'sin', 'al', 'y', 'o', 'un', 'una', 'fresco', 'fresca', 'picado', 'picada', 'molido', 'molida', 'rallado', 'rallada', 'grande', 'pequeno', 'mediano', 'diente', 'dientes', 'hoja', 'hojas', 'rama', 'ramas', 'virgen', 'extra', 'troceado', 'troceada']);
+        return clean.split(' ').filter(w => w.length >= 3 && !stop.has(w));
+      }
+
+      function findSimilarRecipes(sourceRecipe, limit = 12) {
+        if (!sourceRecipe) return [];
+        const srcTags = new Set((sourceRecipe.etiquetas || []).map(stripAccents));
+        const srcIngRaw = new Set((sourceRecipe.ingredientes || []).map(i => stripAccents(i.nombre)).filter(n => n && !SIMILARITY_STAPLES.has(n)));
+        const srcTokens = new Map();
+        (sourceRecipe.ingredientes || []).forEach(i => {
+          extractKeyTokens(i.nombre).forEach(tok => {
+            if (!srcTokens.has(tok)) srcTokens.set(tok, i.nombre);
+          });
+        });
+        const srcPlaylists = new Set(getRecipePlaylists(sourceRecipe.id).map(p => p.id));
+        const srcHasTm5 = Boolean(sourceRecipe.thermomix_tm5?.pasos?.length);
+        const srcTime = Number(sourceRecipe.tiempo_total_min) || 30;
+
+        const scored = state.recipes
+          .filter(cand => cand.id !== sourceRecipe.id)
+          .map(cand => {
+            let score = 0;
+            const reasons = [];
+
+            // 1. Shared tags (+4 each)
+            const sharedTags = (cand.etiquetas || []).filter(t => srcTags.has(stripAccents(t)));
+            if (sharedTags.length) {
+              score += sharedTags.length * 4;
+              sharedTags.slice(0, 2).forEach(t => reasons.push(`#${t}`));
+            }
+
+            // 2. Shared playlists (+2.5 each)
+            const sharedPls = getRecipePlaylists(cand.id).filter(p => srcPlaylists.has(p.id));
+            if (sharedPls.length) {
+              score += sharedPls.length * 2.5;
+              reasons.push(`${sharedPls[0].emoji} ${sharedPls[0].nombre}`);
+            }
+
+            // 3. Shared key ingredients (+2.5 each, ignoring staples)
+            const matchedIngs = [];
+            const seenTokens = new Set();
+            (cand.ingredientes || []).forEach(ing => {
+              const norm = stripAccents(ing.nombre);
+              if (!norm || SIMILARITY_STAPLES.has(norm)) return;
+              if (srcIngRaw.has(norm)) {
+                if (!seenTokens.has(norm)) {
+                  seenTokens.add(norm);
+                  matchedIngs.push(ing.nombre);
+                }
+                return;
+              }
+              const toks = extractKeyTokens(ing.nombre);
+              for (const tok of toks) {
+                if (srcTokens.has(tok) && !seenTokens.has(tok)) {
+                  seenTokens.add(tok);
+                  matchedIngs.push(ing.nombre);
+                  break;
+                }
+              }
+            });
+            if (matchedIngs.length) {
+              score += Math.min(matchedIngs.length, 5) * 2.5;
+              reasons.push(matchedIngs.slice(0, 2).join(', '));
+            }
+
+            // 4. TM5 match (+1.5)
+            if (srcHasTm5 && cand.thermomix_tm5?.pasos?.length) {
+              score += 1.5;
+              if (reasons.length < 2) reasons.push('TM5');
+            }
+
+            // 5. Similar cooking time (+1.5)
+            const candTime = Number(cand.tiempo_total_min) || 30;
+            if (Math.abs(srcTime - candTime) <= 15) {
+              score += 1.5;
+              if (reasons.length === 0) reasons.push(`~${candTime} min`);
+            }
+
+            // 6. Same difficulty (+1)
+            if (cand.dificultad && cand.dificultad === sourceRecipe.dificultad) {
+              score += 1;
+              if (reasons.length === 0) reasons.push(cand.dificultad);
+            }
+
+            return {
+              recipe: cand,
+              score,
+              reasonText: reasons.slice(0, 2).join(' · ') || 'Otra idea del recetario'
+            };
+          })
+          .sort((a, b) => b.score - a.score || (a.recipe.titulo || '').localeCompare(b.recipe.titulo || '', 'es'));
+
+        const positive = scored.filter(item => item.score > 0);
+        return (positive.length ? positive : scored).slice(0, limit);
+      }
 
       function getActiveProfile() {
         return state.profiles.find(p => p.id === state.activeProfileId) || state.profiles[0] || DEFAULT_PROFILES[0];
@@ -918,7 +1095,8 @@
               profiles: state.profiles,
               houses: state.houses,
               supermarkets: state.supermarkets,
-              pantryLocations: state.pantryLocations
+              pantryLocations: state.pantryLocations,
+              playlists: state.playlists
             })
           });
         } catch {}
@@ -975,7 +1153,7 @@
           server.n8nConfigured = Boolean(health.n8nConfigured);
           updateSyncSubtitle();
 
-          // Sync shared household config (profiles, houses, supermarkets, pantry locations)
+          // Sync shared household config (profiles, houses, supermarkets, pantry locations, playlists)
           try {
             const cfgRes = await fetch('/api/config', { cache: 'no-store' });
             if (cfgRes.ok) {
@@ -992,6 +1170,11 @@
                 }
                 if (Array.isArray(c.supermarkets) && c.supermarkets.length) state.supermarkets = c.supermarkets;
                 if (Array.isArray(c.pantryLocations) && c.pantryLocations.length) state.pantryLocations = c.pantryLocations;
+                if (Object.prototype.hasOwnProperty.call(c, 'playlists') && Array.isArray(c.playlists)) {
+                  state.playlists = c.playlists.map(normalizePlaylist);
+                } else {
+                  syncConfigToServer();
+                }
                 updateHeaderProfileUI();
               } else {
                 syncConfigToServer();
@@ -1944,8 +2127,25 @@
         const q = ui.searchQuery.trim().toLowerCase();
         const viewMode = state.uiPrefs.recipeView || 'galeria'; // galeria | tarjetas | lista
         const sortMode = state.uiPrefs.recipeSort || 'recientes'; // recientes | nombre
+        const playlists = Array.isArray(state.playlists) ? state.playlists : [];
+        const activePlaylist = ui.activePlaylistId ? playlists.find(p => p.id === ui.activePlaylistId) : null;
+        if (ui.activePlaylistId && !activePlaylist) ui.activePlaylistId = '';
+        const similarSource = ui.similarToRecipeId ? state.recipes.find(r => r.id === ui.similarToRecipeId) : null;
+        if (ui.similarToRecipeId && !similarSource) ui.similarToRecipeId = '';
 
-        let filtered = state.recipes.filter(r => {
+        const similarityReasons = new Map();
+        let baseList = state.recipes;
+
+        if (similarSource) {
+          const matches = findSimilarRecipes(similarSource, state.recipes.length);
+          matches.forEach(m => similarityReasons.set(m.recipe.id, m.reasonText));
+          baseList = matches.map(m => m.recipe);
+        } else if (activePlaylist) {
+          const plIds = new Set(activePlaylist.recipeIds || []);
+          baseList = state.recipes.filter(r => plIds.has(r.id));
+        }
+
+        let filtered = baseList.filter(r => {
           if (ui.statusFilter !== 'todas' && r.estado !== ui.statusFilter) return false;
           if (ui.tm5Only && !r.thermomix_tm5?.pasos?.length) return false;
           if (ui.tagFilter && !r.etiquetas.includes(ui.tagFilter)) return false;
@@ -1963,16 +2163,16 @@
           return true;
         });
 
-        if (sortMode === 'nombre') {
+        if (sortMode === 'nombre' && !similarSource) {
           filtered = [...filtered].sort((a, b) => (a.titulo || '').localeCompare(b.titulo || '', 'es', { sensitivity: 'base' }));
         }
 
         const counts = {
-          todas: state.recipes.length,
-          por_probar: state.recipes.filter(r => r.estado === 'por_probar').length,
-          este_mes: state.recipes.filter(r => r.estado === 'este_mes').length,
-          hecha: state.recipes.filter(r => r.estado === 'hecha').length,
-          tm5: state.recipes.filter(r => r.thermomix_tm5?.pasos?.length).length
+          todas: baseList.length,
+          por_probar: baseList.filter(r => r.estado === 'por_probar').length,
+          este_mes: baseList.filter(r => r.estado === 'este_mes').length,
+          hecha: baseList.filter(r => r.estado === 'hecha').length,
+          tm5: baseList.filter(r => r.thermomix_tm5?.pasos?.length).length
         };
 
         const statusTabs = [
@@ -1982,8 +2182,8 @@
           { id: 'hecha', label: 'Hechas' }
         ];
 
-        // Show editorial spotlight only in visual gallery/cards mode when unfiltered and not sorting A-Z
-        const showHero = viewMode !== 'lista' && sortMode !== 'nombre' && !q && ui.statusFilter === 'todas' && !ui.tagFilter && !ui.tm5Only && state.recipes.length > 0;
+        // Show editorial spotlight only in visual gallery/cards mode when unfiltered, not in a playlist/similar mode, and not sorting A-Z
+        const showHero = viewMode !== 'lista' && sortMode !== 'nombre' && !q && ui.statusFilter === 'todas' && !ui.tagFilter && !ui.tm5Only && !activePlaylist && !similarSource && state.recipes.length > 0;
         const nextPlanned = state.recipes
           .filter(r => r.estado === 'este_mes')
           .sort((a, b) => (a.fecha_planificada || '9999').localeCompare(b.fecha_planificada || '9999'))[0] || state.recipes[0];
@@ -1993,7 +2193,7 @@
           : filtered;
 
         return `
-          <section class="animate-fade-up space-y-5">
+          <section class="animate-fade-up space-y-4">
             <!-- Ultra-clean top bar: search + view switcher (Galería / Tarjetas / Lista) + A-Z sort -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div class="flex items-baseline gap-2.5">
@@ -2035,6 +2235,100 @@
                 </div>
               </div>
             </div>
+
+            <!-- Spotify-style "Tus listas" Horizontal Shelf -->
+            <div class="space-y-2">
+              <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+                <button data-select-playlist="" type="button"
+                  class="shrink-0 inline-flex items-center gap-2 px-3 py-2 rounded-2xl border text-xs font-semibold transition-all shadow-soft ${
+                    !activePlaylist && !similarSource
+                      ? 'bg-ink text-white border-ink'
+                      : 'bg-surface text-ink-muted border-hairline hover:border-ink-subtle hover:text-ink'
+                  }">
+                  <span class="w-5 h-5 rounded-lg flex items-center justify-center text-[11px] ${!activePlaylist && !similarSource ? 'bg-white/15' : 'bg-sand'}">📚</span>
+                  <span>Todo el recetario</span>
+                  <span class="text-[11px] tabular-nums opacity-75">${state.recipes.length}</span>
+                </button>
+
+                ${playlists.map(pl => {
+                  const isActive = activePlaylist?.id === pl.id;
+                  const count = getPlaylistRecipeCount(pl);
+                  return `
+                    <button data-select-playlist="${escapeHtml(pl.id)}" type="button"
+                      class="shrink-0 inline-flex items-center gap-2 px-3 py-2 rounded-2xl border text-xs font-semibold transition-all shadow-soft ${
+                        isActive
+                          ? 'text-white shadow-sm'
+                          : 'bg-surface text-ink border-hairline hover:border-ink-subtle'
+                      }"
+                      style="${isActive ? `background:${escapeHtml(pl.color)};border-color:${escapeHtml(pl.color)}` : ''}">
+                      <span class="w-5 h-5 rounded-lg flex items-center justify-center text-xs shrink-0"
+                        style="background:${isActive ? 'rgba(255,255,255,0.22)' : `${escapeHtml(pl.color)}20`}">${escapeHtml(pl.emoji)}</span>
+                      <span class="truncate max-w-[140px]">${escapeHtml(pl.nombre)}</span>
+                      <span class="text-[11px] tabular-nums ${isActive ? 'text-white/85' : 'text-ink-subtle'}">${count}</span>
+                    </button>
+                  `;
+                }).join('')}
+
+                <button data-new-playlist type="button"
+                  class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl border border-dashed border-hairline hover:border-terracotta-500 bg-canvas/60 hover:bg-terracotta-50/60 text-xs font-semibold text-ink-muted hover:text-terracotta-700 transition-all">
+                  <span>+ Nueva lista</span>
+                </button>
+              </div>
+            </div>
+
+            ${similarSource ? `
+              <!-- Spotify-style "Similares a..." Radio Exploration Banner -->
+              <div class="bg-gradient-to-r from-olive-700 to-olive-600 text-white rounded-3xl p-4 sm:p-5 shadow-soft flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <img src="${escapeHtml(similarSource.imagen_url || getFallbackImageDataUrl(similarSource.titulo))}" alt="${escapeHtml(similarSource.titulo)}"
+                    onerror="this.onerror=null;this.src='${getFallbackImageDataUrl(similarSource.titulo)}'"
+                    class="w-12 h-12 rounded-2xl object-cover bg-white/10 shrink-0 border border-white/20" />
+                  <div class="min-w-0">
+                    <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-olive-100">✦ Explorando similares</span>
+                    <h2 class="font-serif text-lg sm:text-xl font-semibold leading-tight truncate">Similares a «${escapeHtml(similarSource.titulo)}»</h2>
+                    <p class="text-xs text-white/80">Ordenadas por ingredientes, etiquetas y estilo en común</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <button data-open-recipe="${escapeHtml(similarSource.id)}" type="button"
+                    class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-semibold transition">
+                    Ver original
+                  </button>
+                  <button data-clear-similar type="button"
+                    class="px-3 py-2 rounded-xl bg-white text-olive-700 hover:bg-olive-50 text-xs font-bold transition">
+                    &times; Salir
+                  </button>
+                </div>
+              </div>
+            ` : activePlaylist ? `
+              <!-- Spotify-style Active Playlist Header -->
+              <div class="bg-surface border border-hairline rounded-3xl p-4 sm:p-5 shadow-soft flex flex-wrap items-center justify-between gap-3"
+                style="border-left: 5px solid ${escapeHtml(activePlaylist.color)}">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-11 h-11 rounded-2xl flex items-center justify-center text-xl shrink-0"
+                    style="background:${escapeHtml(activePlaylist.color)}18">${escapeHtml(activePlaylist.emoji)}</span>
+                  <div class="min-w-0">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-ink-subtle">Lista personalizada</span>
+                    <h2 class="font-serif text-xl sm:text-2xl font-semibold text-ink leading-tight truncate">${escapeHtml(activePlaylist.nombre)}</h2>
+                    <p class="text-xs text-ink-muted tabular-nums">${getPlaylistRecipeCount(activePlaylist)} ${getPlaylistRecipeCount(activePlaylist) === 1 ? 'receta' : 'recetas'}</p>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button data-edit-playlist="${escapeHtml(activePlaylist.id)}" type="button"
+                    class="px-3 py-1.5 rounded-xl bg-canvas border border-hairline hover:bg-sand text-xs font-semibold text-ink transition">
+                    Editar
+                  </button>
+                  <button data-delete-playlist="${escapeHtml(activePlaylist.id)}" type="button"
+                    class="px-3 py-1.5 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-xs font-semibold text-red-700 transition">
+                    Borrar lista
+                  </button>
+                  <button data-select-playlist="" type="button"
+                    class="px-3 py-1.5 rounded-xl bg-sand hover:bg-hairline text-xs font-semibold text-ink transition">
+                    &times; Todas
+                  </button>
+                </div>
+              </div>
+            ` : ''}
 
             <!-- Single sleek filter strip (tags stay tucked away until tapped) -->
             <div class="space-y-2.5">
@@ -2086,24 +2380,36 @@
             ${(gridRecipes.length || (showHero && nextPlanned)) ? `
               ${gridRecipes.length ? (viewMode === 'galeria' ? `
                 <div class="columns-2 lg:columns-3 gap-3.5 sm:gap-5 [column-fill:_balance]">
-                  ${gridRecipes.map((r, i) => renderVisualGalleryCard(r, i)).join('')}
+                  ${gridRecipes.map((r, i) => renderVisualGalleryCard(r, i, similarityReasons.get(r.id) || '')).join('')}
                 </div>
               ` : viewMode === 'tarjetas' ? `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
-                  ${gridRecipes.map(renderRecipeCard).join('')}
+                  ${gridRecipes.map(r => renderRecipeCard(r, similarityReasons.get(r.id) || '')).join('')}
                 </div>
               ` : `
                 <div class="bg-surface border border-hairline rounded-3xl overflow-hidden shadow-soft divide-y divide-hairline/70">
-                  ${gridRecipes.map(renderRecipeListRow).join('')}
+                  ${gridRecipes.map(r => renderRecipeListRow(r, similarityReasons.get(r.id) || '')).join('')}
                 </div>
               `) : ''}
             ` : `
               <div class="bg-surface border border-hairline rounded-3xl p-10 text-center shadow-soft">
-                <p class="font-serif text-xl text-ink font-medium">${state.recipes.length === 0 ? 'Tu recetario está vacío' : 'No hay recetas con ese filtro'}</p>
-                <p class="text-sm text-ink-muted mt-1.5">${state.recipes.length === 0 ? 'Añade tu primera receta pegando un enlace de Instagram, YouTube o la web.' : 'Prueba limpiando la búsqueda o añade una receta nueva desde un enlace.'}</p>
+                <p class="font-serif text-xl text-ink font-medium">
+                  ${state.recipes.length === 0
+                    ? 'Tu recetario está vacío'
+                    : activePlaylist
+                      ? `La lista «${escapeHtml(activePlaylist.nombre)}» todavía no tiene recetas`
+                      : 'No hay recetas con ese filtro'}
+                </p>
+                <p class="text-sm text-ink-muted mt-1.5">
+                  ${state.recipes.length === 0
+                    ? 'Añade tu primera receta pegando un enlace de Instagram, YouTube o la web.'
+                    : activePlaylist
+                      ? 'Vuelve a «Todo el recetario» y pulsa «+ Lista» en cualquier receta para meterla aquí.'
+                      : 'Prueba limpiando los filtros o añade una receta nueva desde un enlace.'}
+                </p>
                 <div class="mt-5 flex flex-wrap justify-center gap-2">
-                  ${(ui.searchQuery || ui.statusFilter !== 'todas' || ui.tagFilter || ui.tm5Only) ? `
-                    <button data-clear-filters class="px-4 py-2 rounded-xl bg-sand text-ink text-sm font-semibold hover:bg-hairline transition">Ver todas</button>
+                  ${(ui.searchQuery || ui.statusFilter !== 'todas' || ui.tagFilter || ui.tm5Only || activePlaylist || similarSource) ? `
+                    <button data-clear-filters class="px-4 py-2 rounded-xl bg-sand text-ink text-sm font-semibold hover:bg-hairline transition">Ver todo el recetario</button>
                   ` : ''}
                   <button data-open-add class="px-4 py-2 rounded-xl bg-terracotta-500 text-white text-sm font-semibold hover:bg-terracotta-600 transition">+ Añadir receta</button>
                 </div>
@@ -2113,28 +2419,47 @@
         `;
       }
 
-      function renderRecipeListRow(r) {
+      function renderRecipeListRow(r, similarReason = '') {
         const isPlanned = r.estado === 'este_mes';
         const fallback = getFallbackImageDataUrl(r.titulo);
         const imgSrc = r.imagen_url || fallback;
+        const rPlaylists = getRecipePlaylists(r.id);
         return `
-          <div class="px-3.5 sm:px-5 py-3 flex items-center justify-between gap-3 hover:bg-canvas/55 transition-colors">
+          <div class="px-3.5 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 hover:bg-canvas/55 transition-colors">
             <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer flex items-center gap-3 flex-1 min-w-0">
               <img src="${escapeHtml(imgSrc)}" alt="${escapeHtml(r.titulo)}" loading="lazy"
                 onerror="this.onerror=null;this.src='${fallback}'"
-                class="w-11 h-11 rounded-xl object-cover bg-sand shrink-0" />
+                class="w-12 h-12 sm:w-11 sm:h-11 rounded-xl object-cover bg-sand shrink-0" />
               <div class="min-w-0 flex-1">
-                <p class="font-serif text-sm sm:text-base font-semibold text-ink truncate">${escapeHtml(r.titulo)}</p>
+                <p class="font-serif text-sm sm:text-base font-semibold text-ink leading-snug line-clamp-2 sm:truncate">${escapeHtml(r.titulo)}</p>
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-ink-muted mt-0.5">
+                  ${similarReason ? `<span class="px-1.5 py-0.2 rounded-full bg-olive-50 text-olive-700 border border-olive-100 font-semibold text-[10px]">✦ ${escapeHtml(similarReason)}</span>` : ''}
                   <span class="tabular-nums">${r.tiempo_total_min} min</span>
                   <span>&middot;</span>
                   <span class="tabular-nums">${r.raciones_base} rac.</span>
                   ${r.thermomix_tm5?.pasos?.length ? `<span class="px-1.5 py-0.2 rounded-full bg-olive-50 text-olive-700 font-bold text-[10px]">TM5</span>` : ''}
-                  ${r.etiquetas.slice(0, 2).map(t => `<span class="hidden sm:inline text-ink-subtle">#${escapeHtml(t)}</span>`).join('')}
+                  ${rPlaylists.slice(0, 2).map(pl => `
+                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-semibold"
+                      style="background:${escapeHtml(pl.color)}16;color:${escapeHtml(pl.color)}">${escapeHtml(pl.emoji)} ${escapeHtml(pl.nombre)}</span>
+                  `).join('')}
                 </div>
               </div>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
+            <div class="flex items-center justify-end sm:justify-start flex-wrap gap-1.5 shrink-0 pl-[60px] sm:pl-0">
+              <button data-open-playlist-picker="${escapeHtml(r.id)}" type="button" title="Añadir o quitar de tus listas"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition ${
+                  rPlaylists.length
+                    ? 'bg-terracotta-50 border-terracotta-200 text-terracotta-700 hover:bg-terracotta-100'
+                    : 'bg-surface border-hairline text-ink-muted hover:text-ink hover:bg-sand'
+                }">
+                <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M11 6H3M11 12H3M11 18H3M18 9v8M14 13h8"/></svg>
+                <span>${rPlaylists.length ? `Listas (${rPlaylists.length})` : 'Lista'}</span>
+              </button>
+              <button data-explore-similar="${escapeHtml(r.id)}" type="button" title="Ver recetas similares"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-olive-50/90 border border-olive-100 hover:bg-olive-600 hover:text-white text-olive-700 text-xs font-semibold transition">
+                <span>✦</span>
+                <span>Similares</span>
+              </button>
               <button data-toggle-plan="${escapeHtml(r.id)}" type="button" title="${isPlanned ? 'Quitar del plan' : 'Añadir al plan'}"
                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition ${
                   isPlanned
@@ -2157,6 +2482,7 @@
         const isPlanned = r.estado === 'este_mes';
         const fallback = getFallbackImageDataUrl(r.titulo);
         const imgSrc = r.imagen_url || fallback;
+        const rPlaylists = getRecipePlaylists(r.id);
         const label = isPlanned
           ? (r.fecha_planificada ? `Próxima en el fogón · ${formatHumanDate(r.fecha_planificada)}` : 'En tu plan de este mes')
           : 'Destacada';
@@ -2168,12 +2494,22 @@
               class="absolute inset-0 w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-700" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#14100D]/90 via-[#14100D]/30 to-transparent"></div>
 
-            <!-- Minimal top badges & direct Plan + Delete actions -->
+            <!-- Minimal top badges & direct Plan + Lists + Similar + Delete actions -->
             <div class="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
               <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-terracotta-500/95 backdrop-blur-sm text-white shadow-sm">
                 ${escapeHtml(label)}
               </span>
               <div class="flex items-center gap-1.5">
+                <button data-open-playlist-picker="${escapeHtml(r.id)}" type="button" title="Guardar en tus listas"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold shadow-sm transition active:scale-95 bg-black/45 hover:bg-white/25 backdrop-blur-md text-white border border-white/25">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M11 6H3M11 12H3M11 18H3M18 9v8M14 13h8"/></svg>
+                  <span class="hidden sm:inline">${rPlaylists.length ? `Listas (${rPlaylists.length})` : 'Lista'}</span>
+                </button>
+                <button data-explore-similar="${escapeHtml(r.id)}" type="button" title="Explorar recetas similares"
+                  class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold shadow-sm transition active:scale-95 bg-black/45 hover:bg-olive-600 backdrop-blur-md text-white border border-white/25">
+                  <span>✦</span>
+                  <span class="hidden sm:inline">Similares</span>
+                </button>
                 <button data-toggle-plan="${escapeHtml(r.id)}" type="button" title="${isPlanned ? 'Quitar del plan' : 'Añadir al plan de este mes'}"
                   class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold shadow-sm transition active:scale-95 ${
                     isPlanned
@@ -2225,10 +2561,11 @@
         `;
       }
 
-      function renderVisualGalleryCard(r, idx = 0) {
+      function renderVisualGalleryCard(r, idx = 0, similarReason = '') {
         const isPlanned = r.estado === 'este_mes';
         const fallback = getFallbackImageDataUrl(r.titulo);
         const imgSrc = r.imagen_url || fallback;
+        const rPlaylists = getRecipePlaylists(r.id);
         // Organic Pinterest-style alternating portrait aspect ratios
         const ratioClass = idx % 3 === 0 ? 'aspect-[3/4]' : (idx % 3 === 1 ? 'aspect-[4/5]' : 'aspect-[10/13]');
 
@@ -2242,21 +2579,33 @@
             </div>
 
             <!-- Minimal floating quick actions (lets photography breathe) -->
-            <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-1.5 pointer-events-none">
+            <div class="absolute top-3 left-3 right-3 flex items-center justify-between gap-1 pointer-events-none">
               ${r.thermomix_tm5?.pasos?.length ? `
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-olive-600/95 text-white shadow-sm">TM5</span>
               ` : '<span></span>'}
 
-              <div class="flex items-center gap-1.5 pointer-events-auto">
+              <div class="flex items-center gap-1 pointer-events-auto">
+                <button data-open-playlist-picker="${escapeHtml(r.id)}" type="button" title="Añadir a tus listas" aria-label="Añadir a tus listas"
+                  class="w-7 h-7 rounded-full backdrop-blur-md border flex items-center justify-center shadow-sm transition active:scale-95 ${
+                    rPlaylists.length
+                      ? 'bg-terracotta-500/90 text-white border-white/30'
+                      : 'bg-black/40 hover:bg-white/25 text-white/95 border-white/20'
+                  }">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"><path d="M11 6H3M11 12H3M11 18H3M18 9v8M14 13h8"/></svg>
+                </button>
+                <button data-explore-similar="${escapeHtml(r.id)}" type="button" title="Ver recetas similares" aria-label="Ver recetas similares"
+                  class="w-7 h-7 rounded-full bg-black/40 hover:bg-olive-600 backdrop-blur-md text-white/95 border border-white/20 flex items-center justify-center text-xs shadow-sm transition active:scale-95">
+                  ✦
+                </button>
                 <button data-toggle-plan="${escapeHtml(r.id)}" type="button" title="${isPlanned ? 'Quitar del plan' : 'Planificar este mes'}"
-                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-sm transition active:scale-95 ${
+                  class="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-semibold shadow-sm transition active:scale-95 ${
                     isPlanned
                       ? 'bg-amberwarm-600 text-white'
                       : 'bg-black/40 hover:bg-terracotta-500 backdrop-blur-md text-white border border-white/20'
                   }">
                   ${isPlanned
-                    ? `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span>Este mes</span>`
-                    : `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span>Plan</span>`
+                    ? `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M20 6 9 17l-5-5"/></svg><span class="hidden sm:inline">Plan</span>`
+                    : `<svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg><span class="hidden sm:inline">Plan</span>`
                   }
                 </button>
                 <button data-delete-recipe="${escapeHtml(r.id)}" type="button" title="Eliminar receta" aria-label="Eliminar receta"
@@ -2268,6 +2617,9 @@
 
             <!-- Clean magazine title & essential metadata over lower vignette -->
             <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer absolute inset-x-0 bottom-0 p-4 sm:p-5 text-white">
+              ${similarReason ? `
+                <span class="inline-block mb-1.5 px-2 py-0.5 rounded-full bg-olive-600/90 backdrop-blur-sm text-[10px] font-semibold text-white">✦ ${escapeHtml(similarReason)}</span>
+              ` : ''}
               <h2 class="font-serif text-lg sm:text-[22px] font-semibold leading-[1.18] line-clamp-2 drop-shadow-sm group-hover:text-terracotta-100 transition-colors">
                 ${escapeHtml(r.titulo)}
               </h2>
@@ -2281,11 +2633,12 @@
         `;
       }
 
-      function renderRecipeCard(r) {
+      function renderRecipeCard(r, similarReason = '') {
         const platform = detectPlatform(r.url_origen);
         const isPlanned = r.estado === 'este_mes';
         const fallback = getFallbackImageDataUrl(r.titulo);
         const imgSrc = r.imagen_url || fallback;
+        const rPlaylists = getRecipePlaylists(r.id);
 
         return `
           <article class="group bg-surface border border-hairline rounded-3xl overflow-hidden shadow-soft hover:shadow-lifted transition-all duration-200 flex flex-col">
@@ -2318,39 +2671,49 @@
 
             <div class="p-4 flex-1 flex flex-col">
               <div data-open-recipe="${escapeHtml(r.id)}" class="cursor-pointer flex-1">
+                ${similarReason ? `
+                  <span class="inline-block mb-1.5 px-2 py-0.5 rounded-full bg-olive-50 border border-olive-100 text-[11px] font-semibold text-olive-700">✦ ${escapeHtml(similarReason)}</span>
+                ` : ''}
                 <h2 class="font-serif text-lg font-semibold text-ink leading-snug line-clamp-2 group-hover:text-terracotta-600 transition-colors">
                   ${escapeHtml(r.titulo)}
                 </h2>
-                <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
+                <div class="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-muted">
                   <span class="tabular-nums">${r.raciones_base} rac.</span>
                   <span>&middot;</span>
                   <span>${escapeHtml(r.dificultad)}</span>
                   <span>&middot;</span>
                   <span class="tabular-nums">${r.ingredientes.length} ingr.</span>
-                  ${r.mise_en_place.length ? `
-                    <span class="inline-flex items-center gap-1 text-amberwarm-700 font-medium">
-                      &middot; Prep. previa
-                    </span>
-                  ` : ''}
+                  ${rPlaylists.slice(0, 2).map(pl => `
+                    <span class="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-semibold"
+                      style="background:${escapeHtml(pl.color)}15;color:${escapeHtml(pl.color)}">${escapeHtml(pl.emoji)} ${escapeHtml(pl.nombre)}</span>
+                  `).join('')}
                 </div>
               </div>
 
               <!-- Card Footer Action -->
-              <div class="mt-4 pt-3 border-t border-hairline/70 flex items-center justify-between gap-2">
+              <div class="mt-4 pt-3 border-t border-hairline/70 flex items-center justify-between gap-1.5">
                 <button data-toggle-plan="${escapeHtml(r.id)}" type="button"
-                  class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 ${
+                  class="flex-1 py-2 px-2.5 rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1 ${
                     isPlanned
                       ? 'bg-amberwarm-50 text-amberwarm-700 border border-amberwarm-100 hover:bg-amberwarm-100/70'
                       : 'bg-sand/80 text-ink hover:bg-sand'
                   }">
                   ${isPlanned
-                    ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>Planificada (${r.raciones_planificadas} rac.)</span>`
-                    : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg><span>Planificar este mes</span>`
+                    ? `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg><span>En plan</span>`
+                    : `<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 5v14M5 12h14"/></svg><span>Plan</span>`
                   }
                 </button>
-                <button data-open-recipe="${escapeHtml(r.id)}" type="button" aria-label="Abrir receta"
-                  class="px-3 py-2 rounded-xl bg-surface border border-hairline hover:bg-sand text-ink text-xs font-semibold transition-colors">
-                  Abrir
+                <button data-open-playlist-picker="${escapeHtml(r.id)}" type="button" title="Guardar en tus listas"
+                  class="px-2.5 py-2 rounded-xl border text-xs font-semibold transition-colors ${
+                    rPlaylists.length
+                      ? 'bg-terracotta-50 border-terracotta-200 text-terracotta-700 hover:bg-terracotta-100'
+                      : 'bg-surface border-hairline text-ink hover:bg-sand'
+                  }">
+                  ${rPlaylists.length ? `Listas (${rPlaylists.length})` : '+ Lista'}
+                </button>
+                <button data-explore-similar="${escapeHtml(r.id)}" type="button" title="Ver recetas similares"
+                  class="px-2.5 py-2 rounded-xl bg-olive-50 border border-olive-100 hover:bg-olive-600 hover:text-white text-olive-700 text-xs font-semibold transition-colors">
+                  ✦
                 </button>
                 <button data-delete-recipe="${escapeHtml(r.id)}" type="button" title="Eliminar receta" aria-label="Eliminar receta"
                   class="p-2 rounded-xl bg-surface border border-hairline hover:bg-red-50 hover:text-red-700 hover:border-red-200 text-ink-muted transition-colors">
@@ -2371,21 +2734,23 @@
           ? (r.raciones_planificadas || r.raciones_base)
           : (ui.previewServings[r.id] || r.raciones_base);
         const factor = activeServings / (r.raciones_base || 1);
+        const recipePlaylists = getRecipePlaylists(r.id);
+        const similarMatches = findSimilarRecipes(r, 4);
 
         return `
           <article class="animate-fade-up space-y-6">
             <!-- Top Back & Actions Bar -->
-            <div class="flex items-center justify-between gap-2">
-              <button data-back-to-list type="button" class="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-muted hover:text-ink py-1.5 pr-3 rounded-xl transition-colors">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button data-back-to-list type="button" class="inline-flex items-center gap-1 text-sm font-semibold text-ink-muted hover:text-ink py-1.5 pr-2 rounded-xl transition-colors">
                 <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
                 <span>Volver</span>
               </button>
-              <div class="flex items-center gap-2">
-                <button data-edit-recipe="${escapeHtml(r.id)}" type="button" class="px-3 py-2 rounded-xl bg-surface border border-hairline hover:bg-sand text-xs font-semibold text-ink transition">Editar</button>
-                <button data-export-recipe-json="${escapeHtml(r.id)}" type="button" class="px-3 py-2 rounded-xl bg-surface border border-hairline hover:bg-sand text-xs font-semibold text-ink transition">JSON</button>
-                <button data-delete-recipe="${escapeHtml(r.id)}" type="button" aria-label="Eliminar receta" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 text-xs font-semibold transition">
+              <div class="flex items-center gap-1.5 sm:gap-2">
+                <button data-edit-recipe="${escapeHtml(r.id)}" type="button" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-surface border border-hairline hover:bg-sand text-xs font-semibold text-ink transition">Editar</button>
+                <button data-export-recipe-json="${escapeHtml(r.id)}" type="button" class="px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-surface border border-hairline hover:bg-sand text-xs font-semibold text-ink transition">JSON</button>
+                <button data-delete-recipe="${escapeHtml(r.id)}" type="button" aria-label="Eliminar receta" title="Eliminar receta" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl bg-red-50 border border-red-200 hover:bg-red-100 text-red-700 text-xs font-semibold transition">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                  <span>Eliminar</span>
+                  <span class="hidden sm:inline">Eliminar</span>
                 </button>
               </div>
             </div>
@@ -2420,6 +2785,28 @@
                         ${r.etiquetas.map(t => `<span class="text-xs font-medium text-ink-muted bg-canvas border border-hairline px-2.5 py-0.5 rounded-lg">#${escapeHtml(t)}</span>`).join('')}
                       </div>
                     ` : ''}
+
+                    <!-- Spotify-style Lists & Similar quick actions -->
+                    <div class="flex flex-wrap items-center gap-1.5 mt-3">
+                      ${recipePlaylists.map(pl => `
+                        <button data-select-playlist="${escapeHtml(pl.id)}" type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold border transition hover:opacity-85"
+                          style="background:${escapeHtml(pl.color)}15;border-color:${escapeHtml(pl.color)}40;color:${escapeHtml(pl.color)}">
+                          <span>${escapeHtml(pl.emoji)}</span>
+                          <span>${escapeHtml(pl.nombre)}</span>
+                        </button>
+                      `).join('')}
+                      <button data-open-playlist-picker="${escapeHtml(r.id)}" type="button"
+                        class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-canvas border border-hairline hover:bg-sand text-ink transition">
+                        <span>${recipePlaylists.length ? '✎ Listas' : '+ Guardar en lista'}</span>
+                      </button>
+                      ${state.recipes.length > 1 ? `
+                        <button data-explore-similar="${escapeHtml(r.id)}" type="button"
+                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-olive-50 border border-olive-100 hover:bg-olive-100 text-olive-700 transition">
+                          <span>✦ Similares</span>
+                        </button>
+                      ` : ''}
+                    </div>
                   </div>
 
                   <!-- Status + Date + Kitchen Mode CTA -->
@@ -2455,8 +2842,8 @@
 
             <!-- Mise en Place Card (if present) -->
             ${r.mise_en_place.length ? `
-              <section class="bg-amberwarm-50/85 border border-amberwarm-100 rounded-3xl p-5 sm:p-6">
-                <div class="flex items-center justify-between gap-2 mb-3">
+              <section class="bg-amberwarm-50/85 border border-amberwarm-100 rounded-3xl p-4 sm:p-5">
+                <div class="flex items-center justify-between gap-2 mb-2.5">
                   <div class="flex items-center gap-2">
                     <span class="w-7 h-7 rounded-xl bg-amberwarm-100 text-amberwarm-700 flex items-center justify-center">
                       <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
@@ -2467,17 +2854,17 @@
                     </div>
                   </div>
                 </div>
-                <ul class="space-y-2.5">
+                <ul class="space-y-1.5">
                   ${r.mise_en_place.map((item, idx) => {
                     const key = `${r.id}_${idx}`;
                     const done = Boolean(state.miseChecked[key]);
                     return `
                       <li>
-                        <button data-toggle-mise="${escapeHtml(key)}" type="button" class="w-full text-left flex items-start gap-3 p-2.5 rounded-2xl hover:bg-amberwarm-100/50 transition-colors">
+                        <button data-toggle-mise="${escapeHtml(key)}" type="button" class="w-full text-left flex items-start gap-2.5 p-2 rounded-xl hover:bg-amberwarm-100/50 transition-colors">
                           <span class="check-box mt-0.5 ${done ? 'checked' : ''}">
                             ${done ? '<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>' : ''}
                           </span>
-                          <span class="text-sm leading-relaxed ${done ? 'line-through text-ink-subtle' : 'text-ink'}">${escapeHtml(item)}</span>
+                          <span class="text-sm leading-snug ${done ? 'line-through text-ink-subtle' : 'text-ink'}">${escapeHtml(item)}</span>
                         </button>
                       </li>
                     `;
@@ -2488,40 +2875,35 @@
 
             <!-- Two-column layout for Ingredients + Steps -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-              <!-- Ingredients Column -->
-              <section class="lg:col-span-5 bg-surface border border-hairline rounded-3xl p-5 sm:p-6 shadow-soft">
-                <div class="flex items-center justify-between gap-2 pb-4 border-b border-hairline">
+              <!-- Compact Ingredients Column (no pantry/supermarket badges) -->
+              <section class="lg:col-span-5 bg-surface border border-hairline rounded-3xl p-4 sm:p-5 shadow-soft">
+                <div class="flex items-center justify-between gap-2 pb-3 border-b border-hairline">
                   <div>
-                    <h2 class="font-serif text-xl font-semibold text-ink">Ingredientes</h2>
-                    <p class="text-xs text-ink-muted mt-0.5">Base: ${r.raciones_base} rac.${factor !== 1 ? ` &middot; Escalado &times;${factor.toLocaleString('es-ES', { maximumFractionDigits: 2 })}` : ''}</p>
+                    <h2 class="font-serif text-lg sm:text-xl font-semibold text-ink leading-tight">Ingredientes</h2>
+                    <p class="text-[11px] text-ink-muted mt-0.5">${r.ingredientes.length} ingr. &middot; Base ${r.raciones_base} rac.${factor !== 1 ? ` (&times;${factor.toLocaleString('es-ES', { maximumFractionDigits: 2 })})` : ''}</p>
                   </div>
-                  <!-- Servings Stepper -->
-                  <div class="flex items-center gap-1 bg-canvas border border-hairline rounded-2xl p-1">
+                  <!-- Compact Servings Stepper -->
+                  <div class="flex items-center gap-0.5 bg-canvas border border-hairline rounded-xl p-0.5 shrink-0">
                     <button data-step-servings="${escapeHtml(r.id)}" data-delta="-1" type="button" aria-label="Menos raciones"
-                      class="w-9 h-9 rounded-xl bg-surface hover:bg-sand text-ink font-bold text-lg flex items-center justify-center shadow-sm transition">&minus;</button>
-                    <div class="px-2.5 text-center min-w-[54px]">
+                      class="w-8 h-8 rounded-lg bg-surface hover:bg-sand text-ink font-bold text-base flex items-center justify-center shadow-sm transition">&minus;</button>
+                    <div class="px-2 text-center min-w-[44px]">
                       <span class="block text-sm font-bold text-ink tabular-nums leading-none">${activeServings}</span>
                       <span class="text-[10px] text-ink-subtle font-medium">rac.</span>
                     </div>
                     <button data-step-servings="${escapeHtml(r.id)}" data-delta="1" type="button" aria-label="Más raciones"
-                      class="w-9 h-9 rounded-xl bg-surface hover:bg-sand text-ink font-bold text-lg flex items-center justify-center shadow-sm transition">+</button>
+                      class="w-8 h-8 rounded-lg bg-surface hover:bg-sand text-ink font-bold text-base flex items-center justify-center shadow-sm transition">+</button>
                   </div>
                 </div>
 
-                <ul class="divide-y divide-hairline/70 mt-2">
+                <ul class="divide-y divide-hairline/55 mt-1">
                   ${r.ingredientes.map(ing => {
                     const scaled = normalizeMetricUnit(ing.cantidad * factor, ing.unidad);
-                    const inPantry = isInPantry(ing.nombre);
                     return `
-                      <li class="py-3 flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                          <div class="flex flex-wrap items-center gap-1.5">
-                            <span class="text-sm font-semibold text-ink">${escapeHtml(ing.nombre)}</span>
-                            ${inPantry ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md bg-olive-50 text-olive-700 border border-olive-100">En despensa</span>` : ''}
-                          </div>
-                          ${ing.nota ? `<p class="text-xs text-ink-muted mt-0.5">${escapeHtml(ing.nota)}</p>` : ''}
+                      <li class="py-1.5 flex items-baseline justify-between gap-2.5 leading-snug">
+                        <div class="min-w-0 text-sm">
+                          <span class="font-medium text-ink">${escapeHtml(ing.nombre)}</span>${ing.nota ? `<span class="text-xs text-ink-subtle"> · ${escapeHtml(ing.nota)}</span>` : ''}
                         </div>
-                        <span class="shrink-0 text-sm font-bold text-terracotta-700 bg-terracotta-50 px-2.5 py-1 rounded-xl tabular-nums">
+                        <span class="shrink-0 text-xs font-bold text-terracotta-700 bg-terracotta-50 px-2 py-0.5 rounded-lg tabular-nums">
                           ${escapeHtml(formatQty(scaled.cantidad, scaled.unidad))}
                         </span>
                       </li>
@@ -2674,6 +3056,39 @@
                 })()}
               </section>
             </div>
+
+            ${similarMatches.length ? `
+              <!-- Spotify-style Similar Recipes Strip -->
+              <section class="bg-surface border border-hairline rounded-3xl p-4 sm:p-5 shadow-soft">
+                <div class="flex items-center justify-between gap-2 mb-3.5">
+                  <div>
+                    <h2 class="font-serif text-lg sm:text-xl font-semibold text-ink">✦ Similares para explorar</h2>
+                    <p class="text-xs text-ink-muted">Otras recetas parecidas por ingredientes, estilo o etiquetas</p>
+                  </div>
+                  <button data-explore-similar="${escapeHtml(r.id)}" type="button"
+                    class="shrink-0 text-xs font-semibold text-olive-700 hover:text-olive-600 bg-olive-50 px-3 py-1.5 rounded-xl border border-olive-100 transition">
+                    Ver todas &rarr;
+                  </button>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                  ${similarMatches.map(({ recipe: sr, reasonText }) => {
+                    const sFallback = getFallbackImageDataUrl(sr.titulo);
+                    return `
+                      <div data-open-recipe="${escapeHtml(sr.id)}" class="cursor-pointer group flex sm:flex-col items-center sm:items-stretch gap-3 p-2.5 rounded-2xl bg-canvas/70 hover:bg-sand/60 border border-hairline/70 transition">
+                        <img src="${escapeHtml(sr.imagen_url || sFallback)}" alt="${escapeHtml(sr.titulo)}" loading="lazy"
+                          onerror="this.onerror=null;this.src='${sFallback}'"
+                          class="w-16 h-16 sm:w-full sm:h-28 rounded-xl object-cover bg-sand shrink-0" />
+                        <div class="min-w-0 flex-1">
+                          <p class="font-serif text-sm font-semibold text-ink line-clamp-2 group-hover:text-terracotta-600 transition-colors">${escapeHtml(sr.titulo)}</p>
+                          <p class="text-[11px] text-olive-700 font-medium truncate mt-0.5">✦ ${escapeHtml(reasonText)}</p>
+                          <p class="text-[11px] text-ink-subtle tabular-nums mt-0.5">${sr.tiempo_total_min} min &middot; ${sr.raciones_base} rac.</p>
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </section>
+            ` : ''}
           </article>
         `;
       }
@@ -4503,6 +4918,216 @@
         });
       }
 
+      /* -------------------- SPOTIFY-STYLE PLAYLIST MODALS -------------------- */
+      function openRecipePlaylistsModal(recipeId) {
+        const recipe = state.recipes.find(r => r.id === recipeId);
+        if (!recipe) return;
+
+        const renderPickerContent = () => {
+          const playlists = Array.isArray(state.playlists) ? state.playlists : [];
+          showModal(`
+            <div class="p-5 sm:p-6 space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-terracotta-600">Tus listas</span>
+                  <h2 class="font-serif text-xl font-semibold text-ink leading-snug truncate">${escapeHtml(recipe.titulo)}</h2>
+                  <p class="text-xs text-ink-muted mt-0.5">Elige en qué listas quieres guardar esta receta</p>
+                </div>
+                <button type="button" data-close-modal aria-label="Cerrar" class="w-9 h-9 rounded-xl bg-sand/80 hover:bg-hairline text-ink flex items-center justify-center shrink-0">&times;</button>
+              </div>
+
+              <div class="space-y-2 max-h-[45vh] overflow-y-auto pr-0.5">
+                ${playlists.length ? playlists.map(pl => {
+                  const checked = Array.isArray(pl.recipeIds) && pl.recipeIds.includes(recipeId);
+                  const count = getPlaylistRecipeCount(pl);
+                  return `
+                    <button type="button" data-toggle-recipe-in-pl="${escapeHtml(pl.id)}"
+                      class="w-full flex items-center justify-between gap-3 p-3 rounded-2xl border transition text-left ${
+                        checked
+                          ? 'bg-terracotta-50/70 border-terracotta-200'
+                          : 'bg-canvas/70 border-hairline hover:bg-sand/50'
+                      }">
+                      <div class="flex items-center gap-3 min-w-0">
+                        <span class="w-9 h-9 rounded-xl flex items-center justify-center text-base shrink-0"
+                          style="background:${escapeHtml(pl.color)}1e">${escapeHtml(pl.emoji)}</span>
+                        <div class="min-w-0">
+                          <span class="block text-sm font-semibold text-ink truncate">${escapeHtml(pl.nombre)}</span>
+                          <span class="block text-[11px] text-ink-subtle tabular-nums">${count} ${count === 1 ? 'receta' : 'recetas'}</span>
+                        </div>
+                      </div>
+                      <span class="w-6 h-6 rounded-lg flex items-center justify-center shrink-0 border transition ${
+                        checked ? 'bg-terracotta-500 border-terracotta-500 text-white' : 'bg-surface border-hairline text-transparent'
+                      }">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>
+                      </span>
+                    </button>
+                  `;
+                }).join('') : `
+                  <p class="text-xs text-ink-muted text-center py-4">Aún no tienes listas. Crea la primera aquí abajo.</p>
+                `}
+              </div>
+
+              <!-- Quick inline new playlist creator -->
+              <form id="quick-new-playlist-form" class="pt-3 border-t border-hairline space-y-2.5">
+                <label class="block text-[11px] font-bold uppercase tracking-wider text-ink-subtle">Crear lista nueva y añadir</label>
+                <div class="flex items-center gap-2">
+                  <select name="emoji" aria-label="Icono de lista" class="px-2.5 py-2 rounded-xl bg-canvas border border-hairline text-base">
+                    ${PLAYLIST_EMOJIS.map(em => `<option value="${em}">${em}</option>`).join('')}
+                  </select>
+                  <input name="nombre" type="text" required maxlength="40" placeholder="Ej. Para el táper, Verano, Sin gluten…"
+                    class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-canvas border border-hairline text-sm text-ink placeholder:text-ink-subtle" />
+                  <button type="submit" class="px-3.5 py-2 rounded-xl bg-ink hover:bg-ink-muted text-white text-xs font-semibold shrink-0 transition">
+                    Crear
+                  </button>
+                </div>
+              </form>
+
+              <div class="flex justify-end pt-1">
+                <button type="button" data-close-modal class="px-4 py-2 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-sm font-semibold transition">Listo</button>
+              </div>
+            </div>
+          `, 'max-w-md');
+
+          document.querySelectorAll('[data-toggle-recipe-in-pl]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              const plId = btn.dataset.toggleRecipeInPl;
+              const pl = state.playlists.find(p => p.id === plId);
+              if (!pl) return;
+              if (!Array.isArray(pl.recipeIds)) pl.recipeIds = [];
+              if (pl.recipeIds.includes(recipeId)) {
+                pl.recipeIds = pl.recipeIds.filter(id => id !== recipeId);
+              } else {
+                pl.recipeIds.push(recipeId);
+              }
+              saveState();
+              syncConfigToServer();
+              renderApp();
+              renderPickerContent();
+            });
+          });
+
+          const quickForm = document.getElementById('quick-new-playlist-form');
+          if (quickForm) {
+            quickForm.addEventListener('submit', (ev) => {
+              ev.preventDefault();
+              const fd = new FormData(quickForm);
+              const nombre = String(fd.get('nombre') || '').trim();
+              if (!nombre) return;
+              const emoji = String(fd.get('emoji') || '🍽️');
+              const color = PLAYLIST_COLORS[state.playlists.length % PLAYLIST_COLORS.length];
+              state.playlists.push(normalizePlaylist({ id: uid('pl'), nombre, emoji, color, recipeIds: [recipeId] }));
+              saveState();
+              syncConfigToServer();
+              renderApp();
+              showToast(`Lista «${nombre}» creada con esta receta.`, 'success');
+              renderPickerContent();
+            });
+          }
+        };
+
+        renderPickerContent();
+      }
+
+      function openPlaylistEditorModal(playlistId = null) {
+        const existing = playlistId ? state.playlists.find(p => p.id === playlistId) : null;
+        let selectedEmoji = existing?.emoji || PLAYLIST_EMOJIS[state.playlists.length % PLAYLIST_EMOJIS.length];
+        let selectedColor = existing?.color || PLAYLIST_COLORS[state.playlists.length % PLAYLIST_COLORS.length];
+
+        showModal(`
+          <form id="playlist-editor-form" class="p-5 sm:p-6 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 class="font-serif text-xl font-semibold text-ink">${existing ? 'Editar lista' : 'Nueva lista de recetas'}</h2>
+                <p class="text-xs text-ink-muted mt-0.5">Agrupa recetas a tu gusto como listas de reproducción</p>
+              </div>
+              <button type="button" data-close-modal aria-label="Cerrar" class="w-9 h-9 rounded-xl bg-sand/80 hover:bg-hairline text-ink flex items-center justify-center shrink-0">&times;</button>
+            </div>
+
+            <div>
+              <label for="playlist-name-input" class="block text-xs font-semibold text-ink mb-1">Nombre de la lista</label>
+              <input id="playlist-name-input" name="nombre" type="text" required maxlength="40" value="${escapeHtml(existing?.nombre || '')}"
+                placeholder="Ej. Cenas de 15 min, Barbacoa, Postres top…"
+                class="w-full px-3.5 py-2.5 rounded-xl bg-canvas border border-hairline text-sm text-ink" />
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-ink mb-1.5">Icono</span>
+              <div class="flex flex-wrap gap-1.5" id="playlist-emoji-picker">
+                ${PLAYLIST_EMOJIS.map(em => `
+                  <button type="button" data-pick-emoji="${em}"
+                    class="w-9 h-9 rounded-xl border text-base flex items-center justify-center transition ${
+                      em === selectedEmoji ? 'bg-ink text-white border-ink scale-105' : 'bg-canvas border-hairline hover:bg-sand'
+                    }">${em}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-ink mb-1.5">Color</span>
+              <div class="flex flex-wrap gap-2" id="playlist-color-picker">
+                ${PLAYLIST_COLORS.map(col => `
+                  <button type="button" data-pick-color="${col}"
+                    class="w-8 h-8 rounded-full transition ${col === selectedColor ? 'ring-2 ring-offset-2 ring-ink scale-110' : 'opacity-80 hover:opacity-100'}"
+                    style="background:${col}" aria-label="${col}"></button>
+                `).join('')}
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-2">
+              <button type="button" data-close-modal class="px-4 py-2.5 rounded-xl bg-sand hover:bg-hairline text-ink text-sm font-semibold transition">Cancelar</button>
+              <button type="submit" class="px-4 py-2.5 rounded-xl bg-terracotta-500 hover:bg-terracotta-600 text-white text-sm font-semibold shadow-sm transition">
+                ${existing ? 'Guardar cambios' : 'Crear lista'}
+              </button>
+            </div>
+          </form>
+        `, 'max-w-md');
+
+        document.querySelectorAll('[data-pick-emoji]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedEmoji = btn.dataset.pickEmoji;
+            document.querySelectorAll('[data-pick-emoji]').forEach(b => {
+              const active = b.dataset.pickEmoji === selectedEmoji;
+              b.className = `w-9 h-9 rounded-xl border text-base flex items-center justify-center transition ${active ? 'bg-ink text-white border-ink scale-105' : 'bg-canvas border-hairline hover:bg-sand'}`;
+            });
+          });
+        });
+
+        document.querySelectorAll('[data-pick-color]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            selectedColor = btn.dataset.pickColor;
+            document.querySelectorAll('[data-pick-color]').forEach(b => {
+              const active = b.dataset.pickColor === selectedColor;
+              b.className = `w-8 h-8 rounded-full transition ${active ? 'ring-2 ring-offset-2 ring-ink scale-110' : 'opacity-80 hover:opacity-100'}`;
+            });
+          });
+        });
+
+        const form = document.getElementById('playlist-editor-form');
+        if (form) {
+          form.addEventListener('submit', (ev) => {
+            ev.preventDefault();
+            const nombre = String(new FormData(form).get('nombre') || '').trim();
+            if (!nombre) return;
+            if (existing) {
+              existing.nombre = nombre;
+              existing.emoji = selectedEmoji;
+              existing.color = selectedColor;
+              showToast(`Lista «${nombre}» actualizada.`, 'success');
+            } else {
+              const created = normalizePlaylist({ id: uid('pl'), nombre, emoji: selectedEmoji, color: selectedColor, recipeIds: [] });
+              state.playlists.push(created);
+              ui.activePlaylistId = created.id;
+              ui.similarToRecipeId = '';
+              showToast(`Lista «${nombre}» creada.`, 'success');
+            }
+            saveState();
+            syncConfigToServer();
+            closeModal();
+            renderApp();
+          });
+        }
+      }
+
       /* =====================================================================
          10. KITCHEN MODE (HANDS-FREE STEP-BY-STEP + WAKE LOCK + TIMERS)
       ===================================================================== */
@@ -4634,6 +5259,10 @@
                 <p class="text-[11px] text-ink-subtle tabular-nums">${isTm5 ? 'Thermomix TM5 · ' : ''}Paso ${session.stepIdx + 1} de ${total} &middot; ${servings} rac.</p>
               </div>
               <div class="flex items-center gap-1.5">
+                <button data-cycle-font-scale type="button" title="Botón cegato: aumentar tamaño de letra" aria-label="Cambiar tamaño de letra"
+                  class="px-2.5 py-2 rounded-xl text-xs font-serif font-bold border transition bg-surface border-hairline text-ink">
+                  <span data-font-scale-label>Aa</span>
+                </button>
                 ${hasTm5 ? `
                   <button id="toggle-cook-method-btn" type="button" title="Cambiar entre Tradicional y TM5"
                     class="px-2.5 py-2 rounded-xl text-xs font-bold border transition ${isTm5 ? 'bg-olive-600 text-white border-olive-600' : 'bg-olive-50 text-olive-700 border-olive-100'}">
@@ -4670,8 +5299,8 @@
                     ${r.ingredientes.map(ing => {
                       const scaled = normalizeMetricUnit(ing.cantidad * factor, ing.unidad);
                       return `
-                        <li class="py-2.5 flex items-center justify-between gap-2 text-sm">
-                          <span class="text-ink font-medium">${escapeHtml(ing.nombre)}${ing.nota ? ` <span class="text-ink-subtle font-normal">(${escapeHtml(ing.nota)})</span>` : ''}</span>
+                        <li class="py-1.5 flex items-baseline justify-between gap-2 text-sm">
+                          <span class="text-ink font-medium">${escapeHtml(ing.nombre)}${ing.nota ? ` <span class="text-ink-subtle font-normal text-xs">· ${escapeHtml(ing.nota)}</span>` : ''}</span>
                           <span class="font-bold text-terracotta-700 tabular-nums shrink-0">${escapeHtml(formatQty(scaled.cantidad, scaled.unidad))}</span>
                         </li>
                       `;
@@ -4742,6 +5371,7 @@
           </div>
         `;
 
+        applyFontScale();
         updateCookingTimerWidget();
       }
 
@@ -4758,8 +5388,16 @@
           return;
         }
 
+        // Botón cegato (cycle root font size: Aa -> Aa+ -> Aa++)
+        if (target.hasAttribute('data-cycle-font-scale')) {
+          cycleFontScale();
+          return;
+        }
+
         // Brand home
         if (target.id === 'brand-home-btn') {
+          ui.activePlaylistId = '';
+          ui.similarToRecipeId = '';
           navigateTo('recetas');
           return;
         }
@@ -4767,6 +5405,67 @@
         // Netflix-style profile switcher
         if (target.id === 'open-profile-switcher-btn') {
           openProfileSwitcherModal();
+          return;
+        }
+
+        // Spotify-style Playlists & Similares exploration
+        if (target.hasAttribute('data-select-playlist')) {
+          ui.activePlaylistId = target.dataset.selectPlaylist || '';
+          ui.similarToRecipeId = '';
+          ui.selectedRecipeId = null;
+          ui.activeTab = 'recetas';
+          renderApp();
+          return;
+        }
+        if (target.hasAttribute('data-new-playlist')) {
+          openPlaylistEditorModal(null);
+          return;
+        }
+        if (target.dataset.editPlaylist) {
+          openPlaylistEditorModal(target.dataset.editPlaylist);
+          return;
+        }
+        if (target.dataset.deletePlaylist) {
+          const plId = target.dataset.deletePlaylist;
+          const pl = state.playlists.find(p => p.id === plId);
+          if (pl) {
+            openDeleteConfirmModal({
+              title: '¿Borrar esta lista?',
+              message: `Se borrará la lista «${pl.nombre}». Las recetas seguirán intactas en tu recetario.`,
+              confirmLabel: 'Borrar lista',
+              onConfirm: async () => {
+                state.playlists = state.playlists.filter(p => p.id !== plId);
+                if (ui.activePlaylistId === plId) ui.activePlaylistId = '';
+                saveState();
+                await syncConfigToServer();
+                renderApp();
+                showToast(`Lista «${pl.nombre}» eliminada.`, 'success');
+              }
+            });
+          }
+          return;
+        }
+        if (target.dataset.openPlaylistPicker) {
+          openRecipePlaylistsModal(target.dataset.openPlaylistPicker);
+          return;
+        }
+        if (target.dataset.exploreSimilar) {
+          const srcId = target.dataset.exploreSimilar;
+          const src = state.recipes.find(r => r.id === srcId);
+          if (src) {
+            ui.similarToRecipeId = srcId;
+            ui.activePlaylistId = '';
+            ui.selectedRecipeId = null;
+            ui.activeTab = 'recetas';
+            renderApp();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`Explorando recetas similares a «${src.titulo}»`, 'info');
+          }
+          return;
+        }
+        if (target.hasAttribute('data-clear-similar')) {
+          ui.similarToRecipeId = '';
+          renderApp();
           return;
         }
 
@@ -4897,6 +5596,8 @@
           ui.tagFilter = '';
           ui.tm5Only = false;
           ui.showTags = false;
+          ui.activePlaylistId = '';
+          ui.similarToRecipeId = '';
           renderApp();
           return;
         }
@@ -5027,8 +5728,17 @@
                 await syncDeleteRecipeFromServer(id);
                 state.recipes = state.recipes.filter(x => x.id !== id);
                 delete state.personalPlans[id];
+                let playlistsChanged = false;
+                (state.playlists || []).forEach(pl => {
+                  if (Array.isArray(pl.recipeIds) && pl.recipeIds.includes(id)) {
+                    pl.recipeIds = pl.recipeIds.filter(rid => rid !== id);
+                    playlistsChanged = true;
+                  }
+                });
                 if (ui.selectedRecipeId === id) ui.selectedRecipeId = null;
+                if (ui.similarToRecipeId === id) ui.similarToRecipeId = '';
                 saveState();
+                if (playlistsChanged) syncConfigToServer();
                 renderApp();
                 showToast('Receta eliminada.', 'success');
               }
@@ -5487,7 +6197,8 @@
         }
       });
 
-      // Initial render + live shared VPS sync
+      // Initial font scale + render + live shared VPS sync
+      applyFontScale();
       renderApp();
       detectServerAndSync().then(async () => {
         // Handle incoming iOS Share Sheet / Shortcut URL (?importar=https://...) after server detection
